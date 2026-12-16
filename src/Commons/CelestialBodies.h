@@ -18,10 +18,13 @@ class CelestialBodies {
     void set_name(const std::string &name, int index);
     Vec3 get_velocity(int index) const;
     void set_velocity(const Vec3 &velocity, int index);
+    void set_velocity(int index, const double x, const double y, const double z);
     Vec3 get_position(int index) const;
     void set_position(const Vec3 &position, int index);
+    void set_position(int index, const double x, const double y, const double z);
     Vec3 get_force(int index) const;
     void set_force(const Vec3 &force, int index);
+    void set_force(int index, const double x, const double y, const double z);
     double get_mass(int index) const;
     void set_mass(const double mass, int index);
     double get_radius(int index) const;
@@ -35,11 +38,26 @@ class CelestialBodies {
     void set_posY(const double y, int index);
     double get_posZ(int index) const;
     void set_posZ(const double z, int index);
+    double get_velX(int index) const;
+    void set_velX(const double x, int index);
+    double get_velY(int index) const;
+    void set_velY(const double y, int index);
+    double get_velZ(int index) const;
+    void set_velZ(const double z, int index);
+    double get_forceX(int index) const;
+    void set_forceX(const double x, int index);
+    double get_forceY(int index) const;
+    void set_forceY(const double y, int index);
+    double get_forceZ(int index) const;
+    void set_forceZ(const double z, int index);
 
     void push_back_name(const std::string &name);
     void push_back_velocity(const Vec3 &velocity);
+    void push_back_velocity(const double x, const double y, const double z);
     void push_back_position(const Vec3 &position);
+    void push_back_position(const double x, const double y, const double z);
     void push_back_force(const Vec3 &force);
+    void push_back_force(const double x, const double y, const double z);
     void push_back_mass(const double mass);
     void push_back_radius(const double radius);
     void push_back_deleted(const bool deleted);
@@ -73,12 +91,18 @@ class CelestialBodies {
 
 private:
     std::vector<std::string> names{};
-    std::vector<Vec3> positions{};
-    std::vector<Vec3> velocities{};
-    std::vector<Vec3> forces{};
     std::vector<double> masses{};
     std::vector<double> radii{};
     std::vector<bool> deleted{};
+    std::vector<double> posXs{};
+    std::vector<double> posYs{};
+    std::vector<double> posZs{};
+    std::vector<double> velXs{};
+    std::vector<double> velYs{};
+    std::vector<double> velZs{};
+    std::vector<double> forceXs{};
+    std::vector<double> forceYs{};
+    std::vector<double> forceZs{};
 };
 
 
@@ -97,27 +121,51 @@ inline void CelestialBodies::set_name(const std::string &name, int index) {
 }
 
 inline Vec3 CelestialBodies::get_velocity(int index) const {
-    return velocities[index];
+    return Vec3(this->velXs[index], this->velYs[index], this->velZs[index]);
 }
 
 inline void CelestialBodies::set_velocity(const Vec3 &velocity, int index) {
-    this->velocities[index] = velocity;
+    this->velXs[index] = velocity.get_x();
+    this->velYs[index] = velocity.get_y();
+    this->velZs[index] = velocity.get_z();
+}
+
+inline void CelestialBodies::set_velocity(int index, const double x, const double y, const double z) {
+    this->velXs[index] = x;
+    this->velYs[index] = y;
+    this->velZs[index] = z;
 }
 
 inline Vec3 CelestialBodies::get_position(int index) const {
-    return positions[index];
+    return Vec3(this->posXs[index], this->posYs[index], this->posZs[index]);
 }
 
 inline void CelestialBodies::set_position(const Vec3 &position, int index) {
-    this->positions[index] = position;
+    this->posXs[index] = position.get_x();
+    this->posYs[index] = position.get_y();
+    this->posZs[index] = position.get_z();
+}
+
+inline void CelestialBodies::set_position(int index, const double x, const double y, const double z) {
+    this->posXs[index] = x;
+    this->posYs[index] = y;
+    this->posZs[index] = z;
 }
 
 inline Vec3 CelestialBodies::get_force(int index) const {
-    return forces[index];
+    return Vec3(this->forceXs[index], this->forceYs[index], this->forceZs[index]);
 }
 
 inline void CelestialBodies::set_force(const Vec3 &force, int index) {
-    this->forces[index] = force;
+    this->forceXs[index] = force.get_x();
+    this->forceYs[index] = force.get_y();
+    this->forceZs[index] = force.get_z();
+}
+
+inline void CelestialBodies::set_force(int index, const double x, const double y, const double z) {
+    this->forceXs[index] = x;
+    this->forceYs[index] = y;
+    this->forceZs[index] = z;
 }
 
 inline double CelestialBodies::get_mass(int index) const {
@@ -145,27 +193,75 @@ inline void CelestialBodies::set_index(const int index) {
 }
 
 inline double CelestialBodies::get_posX(int index) const {
-    return positions[index].get_x();
+    return posXs[index];
 }
 
 inline void CelestialBodies::set_posX(const double x, int index) {
-    this->positions[index].set_x(x);
+    posXs[index] = x;
 }
 
 inline double CelestialBodies::get_posY(int index) const {
-    return positions[index].get_y();
+    return posYs[index];
 }
 
 inline void CelestialBodies::set_posY(const double y, int index) {
-    this->positions[index].set_y(y);
+    posYs[index] = y;
 }
 
 inline double CelestialBodies::get_posZ(int index) const {
-    return positions[index].get_z();
+    return posZs[index];
 }
 
 inline void CelestialBodies::set_posZ(const double z, int index) {
-    this->positions[index].set_z(z);
+    posZs[index] = z;
+}
+
+inline double CelestialBodies::get_velX(int index) const {
+    return velXs[index];
+}
+
+inline void CelestialBodies::set_velX(const double x, int index) {
+    velXs[index] = x;
+}
+
+inline double CelestialBodies::get_velY(int index) const {
+    return velYs[index];
+}
+
+inline void CelestialBodies::set_velY(const double y, int index) {
+    velYs[index] = y;
+}
+
+inline double CelestialBodies::get_velZ(int index) const {
+    return velZs[index];
+}
+
+inline void CelestialBodies::set_velZ(const double z, int index) {
+    velZs[index] = z;
+}
+
+inline double CelestialBodies::get_forceX(int index) const {
+    return forceXs[index];
+}
+
+inline void CelestialBodies::set_forceX(const double x, int index) {
+    forceXs[index] = x;
+}
+
+inline double CelestialBodies::get_forceY(int index) const {
+    return forceYs[index];
+}
+
+inline void CelestialBodies::set_forceY(const double y, int index) {
+    forceYs[index] = y;
+}
+
+inline double CelestialBodies::get_forceZ(int index) const {
+    return forceZs[index];
+}
+
+inline void CelestialBodies::set_forceZ(const double z, int index) {
+    forceZs[index] = z;
 }
 
 inline void CelestialBodies::push_back_name(const std::string &name) {
@@ -173,15 +269,33 @@ inline void CelestialBodies::push_back_name(const std::string &name) {
 }
 
 inline void CelestialBodies::push_back_velocity(const Vec3 &velocity) {
-    this->velocities.push_back(velocity);
+    this->push_back_velocity(velocity.get_x(), velocity.get_y(), velocity.get_z());
+}
+
+inline void CelestialBodies::push_back_velocity(const double x, const double y, const double z) {
+    this->velXs.push_back(x);
+    this->velYs.push_back(y);
+    this->velZs.push_back(z);
 }
 
 inline void CelestialBodies::push_back_position(const Vec3 &position) {
-    this->positions.push_back(position);
+    this->push_back_position(position.get_x(), position.get_y(), position.get_z());
+}
+
+inline void CelestialBodies::push_back_position(const double x, const double y, const double z) {
+    this->posXs.push_back(x);
+    this->posYs.push_back(y);
+    this->posZs.push_back(z);
 }
 
 inline void CelestialBodies::push_back_force(const Vec3 &force) {
-    this->forces.push_back(force);
+    this->push_back_force(force.get_x(), force.get_y(), force.get_z());
+}
+
+inline void CelestialBodies::push_back_force(const double x, const double y, const double z) {
+    this->forceXs.push_back(x);
+    this->forceYs.push_back(y);
+    this->forceZs.push_back(z);
 }
 
 inline void CelestialBodies::push_back_mass(const double mass) {
@@ -197,15 +311,21 @@ inline void CelestialBodies::pop_back_name() {
 }
 
 inline void CelestialBodies::pop_back_velocity() {
-    this->velocities.pop_back();
+    this->velXs.pop_back();
+    this->velYs.pop_back();
+    this->velZs.pop_back();
 }
 
 inline void CelestialBodies::pop_back_position() {
-    this->positions.pop_back();
+    this->posXs.pop_back();
+    this->posYs.pop_back();
+    this->posZs.pop_back();
 }
 
 inline void CelestialBodies::pop_back_force() {
-    this->forces.pop_back();
+    this->forceXs.pop_back();
+    this->forceYs.pop_back();
+    this->forceZs.pop_back();
 }
 
 inline void CelestialBodies::pop_back_mass() {
@@ -246,17 +366,29 @@ inline int CelestialBodies::apply_deletions() {
         int last = (int)this->names.size() - 1;
         if (idx != last) {
             this->names[idx] = this->names[last];
-            this->positions[idx] = this->positions[last];
-            this->velocities[idx] = this->velocities[last];
-            this->forces[idx] = this->forces[last];
+            this->posXs[idx] = this->posXs[last];
+            this->posYs[idx] = this->posYs[last];
+            this->posZs[idx] = this->posZs[last];
+            this->velXs[idx] = this->velXs[last];
+            this->velYs[idx] = this->velYs[last];
+            this->velZs[idx] = this->velZs[last];
+            this->forceXs[idx] = this->forceXs[last];
+            this->forceYs[idx] = this->forceYs[last];
+            this->forceZs[idx] = this->forceZs[last];
             this->masses[idx] = this->masses[last];
             this->radii[idx] = this->radii[last];
             this->deleted[idx] = this->deleted[last];
         }
         this->names.pop_back();
-        this->positions.pop_back();
-        this->velocities.pop_back();
-        this->forces.pop_back();
+        this->posXs.pop_back();
+        this->posYs.pop_back();
+        this->posZs.pop_back();
+        this->velXs.pop_back();
+        this->velYs.pop_back();
+        this->velZs.pop_back();
+        this->forceXs.pop_back();
+        this->forceYs.pop_back();
+        this->forceZs.pop_back();
         this->masses.pop_back();
         this->radii.pop_back();
         this->deleted.pop_back();
@@ -269,15 +401,15 @@ inline std::string CelestialBodies::back_name() const {
 }
 
 inline Vec3 CelestialBodies::back_position() const {
-    return this->positions.back();
+    return Vec3(this->posXs.back(), this->posYs.back(), this->posZs.back());
 }
 
 inline Vec3 CelestialBodies::back_velocity() const {
-    return this->velocities.back();
+    return Vec3(this->velXs.back(), this->velYs.back(), this->velZs.back());
 }
 
 inline Vec3 CelestialBodies::back_force() const {
-    return this->forces.back();
+    return Vec3(this->forceXs.back(), this->forceYs.back(), this->forceZs.back());
 }
 
 inline double CelestialBodies::back_mass() const {
@@ -293,22 +425,34 @@ inline bool CelestialBodies::back_is_deleted() const {
 }
 
 inline unsigned long int CelestialBodies::size() const {
-    if (
-        this->names.size() == this->positions.size()
-        and this->positions.size() == this->velocities.size()
-        and this->velocities.size() == this->forces.size()
-        and this->forces.size() == this->masses.size()
-        and this->masses.size() == this->radii.size()
-        and this->radii.size() == this->deleted.size()
-        ) return this->names.size();
+    const auto n = this->names.size();
+    if (this->posXs.size() == n
+        and this->posYs.size() == n
+        and this->posZs.size() == n
+        and this->velXs.size() == n
+        and this->velYs.size() == n
+        and this->velZs.size() == n
+        and this->forceXs.size() == n
+        and this->forceYs.size() == n
+        and this->forceZs.size() == n
+        and this->masses.size() == n
+        and this->radii.size() == n
+        and this->deleted.size() == n)
+        return n;
     return 0;
 }
 
 inline void CelestialBodies::swap(size_t idx, size_t target_idx) {
     std::swap(this->names[idx], this->names[target_idx]);
-    std::swap(this->positions[idx], this->positions[target_idx]);
-    std::swap(this->velocities[idx], this->velocities[target_idx]);
-    std::swap(this->forces[idx], this->forces[target_idx]);
+    std::swap(this->posXs[idx], this->posXs[target_idx]);
+    std::swap(this->posYs[idx], this->posYs[target_idx]);
+    std::swap(this->posZs[idx], this->posZs[target_idx]);
+    std::swap(this->velXs[idx], this->velXs[target_idx]);
+    std::swap(this->velYs[idx], this->velYs[target_idx]);
+    std::swap(this->velZs[idx], this->velZs[target_idx]);
+    std::swap(this->forceXs[idx], this->forceXs[target_idx]);
+    std::swap(this->forceYs[idx], this->forceYs[target_idx]);
+    std::swap(this->forceZs[idx], this->forceZs[target_idx]);
     std::swap(this->masses[idx], this->masses[target_idx]);
     std::swap(this->radii[idx], this->radii[target_idx]);
     using std::swap;
