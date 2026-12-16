@@ -44,13 +44,20 @@ private:
     void reorder_data(CelestialBodies & bodies);
     void insert_impl(CelestialBodies& bodies);
     void calc_forces_impl(CelestialBodies& bodies);
-    void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex, int nodeIndex, int depth);
+    void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex,
+        double px, double py, double pz, double bodyMass,
+        double &fx, double &fy, double &fz,
+        int nodeIndex, int depth);
     void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
-        uint64_t a, uint64_t b, int depth, double cellSize, double mass, Vec3 com,
+        double px, double py, double pz, double bodyMass,
+        double &fx, double &fy, double &fz,
+        uint64_t a, uint64_t b, int depth, double cellSize, double mass,
+        double comX, double comY, double comZ,
         const std::vector<VirtualNode>& vnodes, uint32_t vnode);
     void build_virtual_octrees(CelestialBodies& bodies);
     void build_virtual_tree(CelestialBodies& bodies, std::vector<VirtualNode>& vec,
         uint64_t a, uint64_t b, int startDepth);
+    void cell_center_of(int nodeIndex, int depth, double &cx, double &cy, double &cz) const;
     Vec3 cell_center_of(int nodeIndex, int depth) const;
     void refresh_nodes_impl(CelestialBodies& bodies);
     void refresh_theta_value_impl();
@@ -75,14 +82,15 @@ private:
         //poda: la esfera del cuerpo expandida con el radio máximo de la celda
         //garantiza que ninguna superposición real se descarte (la esfera de un
         //cuerpo cercano puede extenderse más allá del radio del consultado)
-        Vec3 cellCenter = cell_center_of(nodeIndex, depth);
-        double cellHalf = (double)(spatialSize >> depth) / 2.0;
-        double px = bodies.get_posX(bodyIndex), py = bodies.get_posY(bodyIndex), pz = bodies.get_posZ(bodyIndex);
-        double radius = bodies.get_radius(bodyIndex) + maxRadius[nodeIndex];
-        double cx = std::min(std::max(px, cellCenter.get_x() - cellHalf), cellCenter.get_x() + cellHalf);
-        double cy = std::min(std::max(py, cellCenter.get_y() - cellHalf), cellCenter.get_y() + cellHalf);
-        double cz = std::min(std::max(pz, cellCenter.get_z() - cellHalf), cellCenter.get_z() + cellHalf);
-        double d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz);
+        double cellCenterX = 0.0, cellCenterY = 0.0, cellCenterZ = 0.0;
+        cell_center_of(nodeIndex, depth, cellCenterX, cellCenterY, cellCenterZ);
+        const double cellHalf = (double)(spatialSize >> depth) / 2.0;
+        const double px = bodies.get_posX(bodyIndex), py = bodies.get_posY(bodyIndex), pz = bodies.get_posZ(bodyIndex);
+        const double radius = bodies.get_radius(bodyIndex) + maxRadius[nodeIndex];
+        const double cx = std::min(std::max(px, cellCenterX - cellHalf), cellCenterX + cellHalf);
+        const double cy = std::min(std::max(py, cellCenterY - cellHalf), cellCenterY + cellHalf);
+        const double cz = std::min(std::max(pz, cellCenterZ - cellHalf), cellCenterZ + cellHalf);
+        const double d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz);
         if (d2 > radius * radius) return;
         if (depth == (int)treeDepth) {
             uint64_t leafIdx = (uint64_t)nodeIndex - leafOffset;
@@ -92,11 +100,9 @@ private:
                 //disco y no se pueden subdividir más en el octree físico; se
                 //desciende el subárbol virtual (con poda por celda y filtro por
                 //distancia real) para no revisar ~143 candidatos por consulta
-                Vec3 cellCenter = cell_center_of(nodeIndex, depth);
-                double cellHalf = (double)(spatialSize >> depth) / 2.0;
-                double radius = bodies.get_radius(bodyIndex) + vnodes[0].maxR;
+                const double vr = bodies.get_radius(bodyIndex) + vnodes[0].maxR;
                 recursive_query_virtual(vnodes, 0, std::forward<Callback>(on_pair),
-                    bodies, bodyIndex, cellCenter, cellHalf, radius);
+                    bodies, bodyIndex, cellCenterX, cellCenterY, cellCenterZ, cellHalf, vr);
                 return;
             }
             uint64_t a = leafStart[leafIdx], b = leafStart[leafIdx + 1];
@@ -115,14 +121,14 @@ private:
     template<typename Callback>
     void recursive_query_virtual(const std::vector<VirtualNode>& vnodes, uint32_t vnode,
         Callback&& on_pair, CelestialBodies& bodies, int bodyIndex,
-        const Vec3& cellCenter, double cellHalf, double radius) {
+        double cellCenterX, double cellCenterY, double cellCenterZ, double cellHalf, double radius) {
         const VirtualNode& n = vnodes[vnode];
         const double px = bodies.get_posX(bodyIndex);
         const double py = bodies.get_posY(bodyIndex);
         const double pz = bodies.get_posZ(bodyIndex);
-        const double cx = std::min(std::max(px, cellCenter.get_x() - cellHalf), cellCenter.get_x() + cellHalf);
-        const double cy = std::min(std::max(py, cellCenter.get_y() - cellHalf), cellCenter.get_y() + cellHalf);
-        const double cz = std::min(std::max(pz, cellCenter.get_z() - cellHalf), cellCenter.get_z() + cellHalf);
+        const double cx = std::min(std::max(px, cellCenterX - cellHalf), cellCenterX + cellHalf);
+        const double cy = std::min(std::max(py, cellCenterY - cellHalf), cellCenterY + cellHalf);
+        const double cz = std::min(std::max(pz, cellCenterZ - cellHalf), cellCenterZ + cellHalf);
         const double d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz);
         if (d2 > radius * radius) return;
         if (n.childMask == 0) {
@@ -148,12 +154,11 @@ private:
             uint32_t childIdx = n.childIdx +
                 (uint32_t)__builtin_popcount((unsigned)(n.childMask & ((uint8_t)(1u << c) - 1)));
             const VirtualNode& child = vnodes[childIdx];
-            Vec3 childCenter(
-                cellCenter.get_x() + (((c & 1) != 0) ? half2 : -half2),
-                cellCenter.get_y() + (((c & 2) != 0) ? half2 : -half2),
-                cellCenter.get_z() + (((c & 4) != 0) ? half2 : -half2));
+            const double childCenterX = cellCenterX + (((c & 1) != 0) ? half2 : -half2);
+            const double childCenterY = cellCenterY + (((c & 2) != 0) ? half2 : -half2);
+            const double childCenterZ = cellCenterZ + (((c & 4) != 0) ? half2 : -half2);
             recursive_query_virtual(vnodes, childIdx, std::forward<Callback>(on_pair),
-                bodies, bodyIndex, childCenter, half2,
+                bodies, bodyIndex, childCenterX, childCenterY, childCenterZ, half2,
                 bodies.get_radius(bodyIndex) + child.maxR);
         }
     }

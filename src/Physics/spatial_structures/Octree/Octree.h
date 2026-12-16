@@ -36,7 +36,11 @@ private:
     NodeOctree* root;
     void iterative_insert(const CelestialBodies& bodies, int indexBody);
     void recursively_calc_forces(const NodeOctree* node,
-        CelestialBodies& bodies, int bodyIndex, Vec3 &newForce);
+        CelestialBodies& bodies, int bodyIndex, double px, double py, double pz,
+        double bodyMass, double &fx, double &fy, double &fz);
+    void iterative_calc_forces(CelestialBodies& bodies,
+        int bodyIndex, double px, double py, double pz,
+    double bodyMass, double &fx, double &fy, double &fz);
     uint8_t octant_for_position(Vec3 position, Vec3& center);
 
     template<typename Callback>
@@ -44,17 +48,19 @@ private:
         CelestialBodies& bodies, int bodyIndex) {
         if (!node) return;
         if (bodies.is_deleted(bodyIndex)) return;
-        // if (!overlap_node(node->element_octree.center, node->element_octree.size,
-        //         bodies, bodyIndex))
-        //     return;
-        double r = bodies.get_radius(bodyIndex) + node->element_octree.maxRadius;
-        const Vec3 pos = bodies.get_position(bodyIndex);
-        const Vec3 closest = closest_point(
-            node->get_node_center(),
-            node->get_node_size(),
-            pos
-        );
-        if ((closest - pos).magnitude_2() > r * r) return;
+        const double r = bodies.get_radius(bodyIndex) + node->element_octree.maxRadius;
+        const double px = bodies.get_posX(bodyIndex);
+        const double py = bodies.get_posY(bodyIndex);
+        const double pz = bodies.get_posZ(bodyIndex);
+        const double ncx = node->element_octree.center.get_x();
+        const double ncy = node->element_octree.center.get_y();
+        const double ncz = node->element_octree.center.get_z();
+        double cx = 0.0, cy = 0.0, cz = 0.0;
+        closest_point(ncx, ncy, ncz, node->element_octree.size, px, py, pz, cx, cy, cz);
+        const double dx = cx - px;
+        const double dy = cy - py;
+        const double dz = cz - pz;
+        if ((dx * dx + dy * dy + dz * dz) > r * r) return;
         if (node->has_children()) {
             for (int i = 0; i < 8; i++)
                 recursive_query_region(node->children[i], on_pair, bodies, bodyIndex);

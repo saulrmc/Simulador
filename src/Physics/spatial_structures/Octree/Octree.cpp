@@ -75,20 +75,17 @@ void Octree::iterative_insert(const CelestialBodies& bodies, int indexBody) {
     }
 }
 
-// TODO: habría que probar si es más eficiente pasar newForce como Vec3 o como doubles independientes
-
-inline void Octree::recursively_calc_forces(const NodeOctree* node,
-    CelestialBodies& bodies, int bodyIndex, Vec3 &newForce) {
+void Octree::recursively_calc_forces(const NodeOctree* node,
+    CelestialBodies& bodies, int bodyIndex, double px, double py, double pz,
+    double bodyMass, double &fx, double &fy, double &fz) {
     if (!node || node->element_octree.mass == 0) return;
-    const double x = bodies.get_posX(bodyIndex);
-    const double y = bodies.get_posY(bodyIndex);
-    const double z = bodies.get_posZ(bodyIndex);
-    const double m = bodies.get_mass(bodyIndex);
+    const double comX = node->element_octree.centerOfMass.get_x();
+    const double comY = node->element_octree.centerOfMass.get_y();
+    const double comZ = node->element_octree.centerOfMass.get_z();
 
-
-    const double d_x = x - node->element_octree.centerOfMass.get_x();
-    const double d_y = y - node->element_octree.centerOfMass.get_y();
-    const double d_z = z - node->element_octree.centerOfMass.get_z();
+    const double d_x = px - comX;
+    const double d_y = py - comY;
+    const double d_z = pz - comZ;
     const double d_2 = d_x * d_x + d_y * d_y + d_z * d_z;
     const double size_2 = node->element_octree.size * node->element_octree.size;
 
@@ -100,16 +97,18 @@ inline void Octree::recursively_calc_forces(const NodeOctree* node,
     const Vec3& c = node->element_octree.center;
     if (size_2 < d_2 * theta2) {
         const bool contains =
-        std::abs(x - c.get_x()) <= half &&
-        std::abs(y - c.get_y()) <= half &&
-        std::abs(z - c.get_z()) <= half;
+        std::abs(px - c.get_x()) <= half &&
+        std::abs(py - c.get_y()) <= half &&
+        std::abs(pz - c.get_z()) <= half;
         if (!contains) {
-            newForce = newForce + force_exerted_from_to(
-            node->element_octree.mass,
-            node->element_octree.centerOfMass,
-            m,
-            Vec3(x, y, z)
-            );
+            double dfx = 0.0, dfy = 0.0, dfz = 0.0;
+            force_exerted_from_to(
+                node->element_octree.mass, comX, comY, comZ,
+                bodyMass, px, py, pz,
+                dfx, dfy, dfz);
+            fx += dfx;
+            fy += dfy;
+            fz += dfz;
             return;
         }
         //si lo contiene entonces no se debe aproximar nada
@@ -118,18 +117,22 @@ inline void Octree::recursively_calc_forces(const NodeOctree* node,
         for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
             int otherIndex = node->element_octree.indexBodies[i];
             if (otherIndex != bodyIndex) {
-                newForce = newForce + force_exerted_from_to(
+                double dfx = 0.0, dfy = 0.0, dfz = 0.0;
+                force_exerted_from_to(
                     bodies.get_mass(otherIndex),
-                    bodies.get_position(otherIndex),
-                    bodies.get_mass(bodyIndex),
-                    bodies.get_position(bodyIndex)
-                    );
+                    bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
+                    bodyMass, px, py, pz,
+                    dfx, dfy, dfz);
+                fx += dfx;
+                fy += dfy;
+                fz += dfz;
             }
         }
         return;
     }
     for (int i = 0; i < 8; i++)
-        recursively_calc_forces(node->children[i], bodies, bodyIndex, newForce);
+        if (node->children[i] != nullptr)
+        recursively_calc_forces(node->children[i], bodies, bodyIndex, px, py, pz, bodyMass, fx, fy, fz);
 }
 
 void Octree::iterative_calc_forces(CelestialBodies& bodies,
@@ -210,8 +213,13 @@ void Octree::insert_impl(CelestialBodies& bodies) {
 
 void Octree::calc_forces_impl(CelestialBodies& bodies) {
     for (int i = 0; i < bodies.size(); i++) {
-        Vec3 newForce(0, 0, 0);
-        recursively_calc_forces(root, bodies, i, newForce);
-        bodies.set_force(newForce, i);
+        const double px = bodies.get_posX(i);
+        const double py = bodies.get_posY(i);
+        const double pz = bodies.get_posZ(i);
+        const double bodyMass = bodies.get_mass(i);
+        double fx = 0.0, fy = 0.0, fz = 0.0;
+        // recursively_calc_forces(root, bodies, i, px, py, pz, bodyMass, fx, fy, fz);
+        iterative_calc_forces(bodies, i, px, py, pz, bodyMass, fx, fy, fz);
+        bodies.set_force(i, fx, fy, fz);
     }
 }

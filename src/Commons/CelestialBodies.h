@@ -12,7 +12,7 @@
 class CelestialBodies {
     public:
     CelestialBodies();
-    virtual ~CelestialBodies();
+    ~CelestialBodies();
 
     std::string get_name(int index) const;
     void set_name(const std::string &name, int index);
@@ -185,12 +185,6 @@ inline void CelestialBodies::set_radius(const double radius, int index) {
     this->radii[index] = radius;
 }
 
-inline int CelestialBodies::get_index() const {
-    return 0;
-}
-
-inline void CelestialBodies::set_index(const int index) {
-}
 
 inline double CelestialBodies::get_posX(int index) const {
     return posXs[index];

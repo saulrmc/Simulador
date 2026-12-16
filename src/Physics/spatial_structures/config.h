@@ -3,7 +3,11 @@
 #define SIMULADORGRAVITACIONAL_SPATIAL_STRUCTURE_CONFIG_H
 
 // Estructura espacial activa al compilar.
-// Cambia esta línea a 0 para usar el Octree con punteros, o a 1 para el LinearOctree.
+// 0 = Octree con punteros, 1 = LinearOctree.
+//
+// Se puede sobrescribir desde CMake sin editar este archivo:
+//   cmake -DUSE_LINEAR_OCTREE=ON ...
 #define USE_LINEAR_OCTREE 0
+
 
 #endif //SIMULADORGRAVITACIONAL_SPATIAL_STRUCTURE_CONFIG_H

@@ -5,6 +5,11 @@
 #pragma once
 #ifndef SIMULADORGRAVITACIONAL_COLLISIONS_H
 #define SIMULADORGRAVITACIONAL_COLLISIONS_H
+#include "spatial_structures/config.h"
+#include "PhysicsUtils.h"
+
+#include <algorithm>
+#include <iostream>
 #include <vector>
 #include "CelestialBodies.h"
 #include "spatial_structures/geometry.h"

@@ -8,9 +8,13 @@ void leapfrog_integration_kick(CelestialBodies &bodies) {
     std::chrono::duration<double, std::micro> total_time(0);
     auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < bodies.size(); i++) {
-        Vec3 next_velocity = next_velocity_for_delta_time(units::HALF_DELTA_TIME,
-            bodies.get_mass(i), bodies.get_force(i), bodies.get_velocity(i));
-        bodies.set_velocity(next_velocity, i);
+        double vx = 0.0, vy = 0.0, vz = 0.0;
+        next_velocity_for_delta_time(units::HALF_DELTA_TIME,
+            bodies.get_mass(i),
+            bodies.get_forceX(i), bodies.get_forceY(i), bodies.get_forceZ(i),
+            bodies.get_velX(i), bodies.get_velY(i), bodies.get_velZ(i),
+            vx, vy, vz);
+        bodies.set_velocity(i, vx, vy, vz);
     }
     auto end = std::chrono::steady_clock::now();
     total_time = end - start;
@@ -22,8 +26,12 @@ void leapfrog_integration_drift(CelestialBodies &bodies) {
     std::chrono::duration<double, std::micro> total_time(0);
     auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < bodies.size(); i++) {
-        Vec3 next_position = next_position_for_delta_time(units::DELTA_TIME, bodies.get_velocity(i), bodies.get_position(i));
-        bodies.set_position(next_position, i);
+        double px = 0.0, py = 0.0, pz = 0.0;
+        next_position_for_delta_time(units::DELTA_TIME,
+            bodies.get_velX(i), bodies.get_velY(i), bodies.get_velZ(i),
+            bodies.get_posX(i), bodies.get_posY(i), bodies.get_posZ(i),
+            px, py, pz);
+        bodies.set_position(i, px, py, pz);
     }
     auto end = std::chrono::steady_clock::now();
     total_time = end - start;

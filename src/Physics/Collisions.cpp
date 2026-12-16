@@ -3,12 +3,6 @@
 //
 
 #include "Collisions.h"
-#include "PhysicsUtils.h"
-#include "spatial_structures/config.h"
-
-#include <algorithm>
-#include <iostream>
-
 #if USE_LINEAR_OCTREE
 #include "spatial_structures/LinearOctree/LinearOctree.h"
 template int collisions<LinearOctree>(LinearOctree*, CelestialBodies&);
@@ -35,47 +29,53 @@ int collisions(Structure* structure, CelestialBodies& bodies) {
  */
 
 //Algoritmo adaptado de: A.1. A General Formulation for Collision Outcomes de Leinhardt & Stewart (2012)
-void simplified_resolve_collision(CelestialBodies &bodies, int body1Index, int body2Index) {
-    if (body1Index < 0 || body1Index >= (int)bodies.size()) return;
-    if (body2Index < 0 || body2Index >= (int)bodies.size()) return;
+void simplified_resolve_collision(CelestialBodies &bodies, const int body1Index, const int body2Index) {
+    if (body1Index < 0 || body1Index >= static_cast<int>(bodies.size())) return;
+    if (body2Index < 0 || body2Index >= static_cast<int>(bodies.size())) return;
     if (bodies.is_deleted(body1Index) || bodies.is_deleted(body2Index)) return;
-    if (bodies.get_mass(body1Index) <= 0 || bodies.get_mass(body2Index) <= 0) return;
-    if (bodies.get_radius(body1Index) <= 0 || bodies.get_radius(body2Index) <= 0) return;
-    bool overlap = overlap_body(
-        bodies.get_position(body1Index), bodies.get_position(body2Index),
-        bodies.get_radius(body1Index), bodies.get_radius(body2Index));
+    const double mass1 = bodies.get_mass(body1Index);
+    const double mass2 = bodies.get_mass(body2Index);
+    if (mass1 <= 0 || mass2 <= 0) return;
+    const double radius1 = bodies.get_radius(body1Index);
+    const double radius2 = bodies.get_radius(body2Index);
+    if (radius1 <= 0 || radius2 <= 0) return;
+    const double p1x = bodies.get_posX(body1Index), p1y = bodies.get_posY(body1Index), p1z = bodies.get_posZ(body1Index);
+    const double p2x = bodies.get_posX(body2Index), p2y = bodies.get_posY(body2Index), p2z = bodies.get_posZ(body2Index);
+    const bool overlap = overlap_body(p1x,p1y,p1z,p2x,p2y,p2z,radius1,radius2);
     if (!overlap) return;
-    Vec3 normal = (bodies.get_position(body2Index) - bodies.get_position(body1Index)).normalize();
-    Vec3 relVel = bodies.get_velocity(body2Index) - bodies.get_velocity(body1Index);
-    if (relVel.dot(normal) >= 0) {
+    const Vec3 pos1(p1x, p1y, p1z);
+    const Vec3 pos2(p2x, p2y, p2z);
+    const Vec3 normal = (pos2 - pos1).normalize();
+    const Vec3 vel1(bodies.get_velX(body1Index), bodies.get_velY(body1Index), bodies.get_velZ(body1Index));
+    const Vec3 vel2(bodies.get_velX(body2Index), bodies.get_velY(body2Index), bodies.get_velZ(body2Index));
+    //relativeVel.dot(normal) >= 0
+    if ((vel2 - vel1).dot(normal) >= 0) {
         return;
     }
 
-    int largestBody = (bodies.get_mass(body1Index) >= bodies.get_mass(body2Index)) ? body1Index : body2Index;
-    int smallestBody = (bodies.get_mass(body1Index) >= bodies.get_mass(body2Index)) ? body2Index : body1Index;
-
-    if (bodies.get_radius(largestBody) + bodies.get_radius(smallestBody)
-        - (bodies.get_position(largestBody) - bodies.get_position(smallestBody)).magnitude() >= 0) {
-
-        const double relativeVelocity =
-            (bodies.get_velocity(largestBody) - bodies.get_velocity(smallestBody)).magnitude();
-        double massInteract = mass_interact(bodies, largestBody, smallestBody);
-        double density1 = density_by_mass_and_radius(bodies.get_mass(largestBody), bodies.get_radius(largestBody));
-        double density2 = density_by_mass_and_radius(bodies.get_mass(smallestBody), bodies.get_radius(smallestBody));
-        double avgDensity = (density1 + density2)/2;
+    const int largestBody = (mass1 >= mass2) ? body1Index : body2Index;
+    const int smallestBody = (mass1 >= mass2) ? body2Index : body1Index;
+    const double rL = bodies.get_radius(largestBody);
+    const double rS = bodies.get_radius(smallestBody);
+    const Vec3 posL(bodies.get_posX(largestBody), bodies.get_posY(largestBody), bodies.get_posZ(largestBody));
+    const Vec3 posS(bodies.get_posX(smallestBody), bodies.get_posY(smallestBody), bodies.get_posZ(smallestBody));
+    if (rL + rS - (posL - posS).magnitude() >= 0) {
+        const Vec3 velL(bodies.get_velX(largestBody), bodies.get_velY(largestBody), bodies.get_velZ(largestBody));
+        const Vec3 velS(bodies.get_velX(smallestBody), bodies.get_velY(smallestBody), bodies.get_velZ(smallestBody));
+        const double relativeVelocity = (velL - velS).magnitude();
+        const double massInteract = mass_interact(bodies, largestBody, smallestBody);
+        const double density1 = density_by_mass_and_radius(bodies.get_mass(largestBody), rL);
+        const double density2 = density_by_mass_and_radius(bodies.get_mass(smallestBody), rS);
+        const double avgDensity = (density1 + density2) / 2;
         const double mutualEscapeVelMod = mutual_escape_velocity_mod(
             bodies.get_mass(largestBody), massInteract, avgDensity);
 
         if (relativeVelocity < mutualEscapeVelMod) merge_regime(bodies, largestBody, smallestBody);
         else {
-            double collisionAngle = collision_angle(
-                bodies.get_velocity(largestBody), bodies.get_velocity(smallestBody),
-                bodies.get_position(largestBody), bodies.get_position(smallestBody));
-            double bParameter = sin(collisionAngle);
-            double bCrit = bodies.get_radius(largestBody)/
-                (bodies.get_radius(largestBody) + bodies.get_radius(smallestBody));
-            bool grazingImpact = (bParameter >= bCrit);
-            if (grazingImpact)
+            const double collisionAngle = collision_angle(velL, velS, posL, posS);
+            const double bParameter = sin(collisionAngle);
+            const double bCrit = rL / (rL + rS);
+            if (bParameter >= bCrit) //grazing Impact
                 hit_and_run_regime(bodies, largestBody, smallestBody, massInteract);
             else merge_regime(bodies, largestBody, smallestBody);
         }
@@ -83,34 +83,42 @@ void simplified_resolve_collision(CelestialBodies &bodies, int body1Index, int b
 }
 
 //Algoritmo adaptado de: A.1. A General Formulation for Collision Outcomes de Leinhardt & Stewart (2012)
-void resolve_collision(CelestialBodies &bodies, int body1Index, int body2Index) {
-    if (body1Index < 0 || body1Index >= (int)bodies.size()) return;
-    if (body2Index < 0 || body2Index >= (int)bodies.size()) return;
+void resolve_collision(CelestialBodies &bodies, const int body1Index, const int body2Index) {
+    if (body1Index < 0 || body1Index >= static_cast<int>(bodies.size())) return;
+    if (body2Index < 0 || body2Index >= static_cast<int>(bodies.size())) return;
     if (bodies.is_deleted(body1Index) || bodies.is_deleted(body2Index)) return;
-    if (bodies.get_mass(body1Index) <= 0 || bodies.get_mass(body2Index) <= 0) return;
-    if (bodies.get_radius(body1Index) <= 0 || bodies.get_radius(body2Index) <= 0) return;
-    bool overlap = overlap_body(
-        bodies.get_position(body1Index), bodies.get_position(body2Index),
-        bodies.get_radius(body1Index), bodies.get_radius(body2Index));
+    const double mass1 = bodies.get_mass(body1Index);
+    const double mass2 = bodies.get_mass(body2Index);
+    if (mass1 <= 0 || mass2 <= 0) return;
+    const double radius1 = bodies.get_radius(body1Index);
+    const double radius2 = bodies.get_radius(body2Index);
+    if (radius1 <= 0 || radius2 <= 0) return;
+    const double p1x = bodies.get_posX(body1Index), p1y = bodies.get_posY(body1Index), p1z = bodies.get_posZ(body1Index);
+    const double p2x = bodies.get_posX(body2Index), p2y = bodies.get_posY(body2Index), p2z = bodies.get_posZ(body2Index);
+    const bool overlap = overlap_body(p1x,p1y,p1z,p2x,p2y,p2z,radius1,radius2);
     if (!overlap) return;
-    Vec3 normal = (bodies.get_position(body2Index) - bodies.get_position(body1Index)).normalize();
-    Vec3 relVel = bodies.get_velocity(body2Index) - bodies.get_velocity(body1Index);
-    if (relVel.dot(normal) >= 0) {
+    const Vec3 body1PosRaw(p1x, p1y, p1z);
+    const Vec3 body2PosRaw(p2x, p2y, p2z);
+    const Vec3 normal = (body2PosRaw - body1PosRaw).normalize();
+    const Vec3 v1raw(bodies.get_velX(body1Index), bodies.get_velY(body1Index), bodies.get_velZ(body1Index));
+    const Vec3 v2raw(bodies.get_velX(body2Index), bodies.get_velY(body2Index), bodies.get_velZ(body2Index));
+    //relativeVel.dot(normal) >= 0
+    if ((v2raw - v1raw).dot(normal) >= 0) {
         return;
     }
 
-    int largestBody = (bodies.get_mass(body1Index) >= bodies.get_mass(body2Index)) ? body1Index : body2Index;
-    int smallestBody = (bodies.get_mass(body1Index) >= bodies.get_mass(body2Index)) ? body2Index : body1Index;
+    const int largestBody = (mass1 >= mass2) ? body1Index : body2Index;
+    const int smallestBody = (mass1 >= mass2) ? body2Index : body1Index;
 
     double body1Mass = bodies.get_mass(largestBody);
     double body1Radius = bodies.get_radius(largestBody);
-    Vec3 body1Position = bodies.get_position(largestBody);
-    Vec3 body1Velocity = bodies.get_velocity(largestBody);
+    Vec3 body1Position(bodies.get_posX(largestBody), bodies.get_posY(largestBody), bodies.get_posZ(largestBody));
+    Vec3 body1Velocity(bodies.get_velX(largestBody), bodies.get_velY(largestBody), bodies.get_velZ(largestBody));
 
     double body2Mass = bodies.get_mass(smallestBody);
     double body2Radius = bodies.get_radius(smallestBody);
-    Vec3 body2Position = bodies.get_position(smallestBody);
-    Vec3 body2Velocity = bodies.get_velocity(smallestBody);
+    Vec3 body2Position(bodies.get_posX(smallestBody), bodies.get_posY(smallestBody), bodies.get_posZ(smallestBody));
+    Vec3 body2Velocity(bodies.get_velX(smallestBody), bodies.get_velY(smallestBody), bodies.get_velZ(smallestBody));
 
     // if (body1Radius + body2Radius
     //     - (body1Position - body2Position).magnitude() >= 0)
@@ -170,17 +178,18 @@ void resolve_collision(CelestialBodies &bodies, int body1Index, int body2Index) 
 //Régimen de fusión obtenido de: Leinhardt & Stewart (2012)
 void merge_regime(CelestialBodies &bodies,
     int largestBodyIndex, int smallestBodyIndex) {
-    double massL = bodies.get_mass(largestBodyIndex);
-    double massS = bodies.get_mass(smallestBodyIndex);
-    double radiusL = bodies.get_radius(largestBodyIndex);
-    Vec3 velL = bodies.get_velocity(largestBodyIndex);
-    Vec3 velS = bodies.get_velocity(smallestBodyIndex);
+    const double massL = bodies.get_mass(largestBodyIndex);
+    const double massS = bodies.get_mass(smallestBodyIndex);
+    const double radiusL = bodies.get_radius(largestBodyIndex);
+    const Vec3 velL(bodies.get_velX(largestBodyIndex), bodies.get_velY(largestBodyIndex), bodies.get_velZ(largestBodyIndex));
+    const Vec3 velS(bodies.get_velX(smallestBodyIndex), bodies.get_velY(smallestBodyIndex), bodies.get_velZ(smallestBodyIndex));
 
-    Vec3 initialMomentum = momentum(velL, massL, velS, massS);
-    double density = density_by_mass_and_radius(massL, radiusL);
+    const Vec3 initialMomentum = momentum(velL, massL, velS, massS);
+    const double density = density_by_mass_and_radius(massL, radiusL);
     bodies.set_mass(massL + massS, largestBodyIndex);
-    bodies.set_velocity(initialMomentum/(massL + massS), largestBodyIndex);
-    double newRadius = radius_by_density_and_mass(massL + massS, density);
+    const Vec3 newVel = initialMomentum / (massL + massS);
+    bodies.set_velocity(largestBodyIndex, newVel.get_x(), newVel.get_y(), newVel.get_z());
+    const double newRadius = radius_by_density_and_mass(massL + massS, density);
     bodies.set_radius(newRadius, largestBodyIndex);
     bodies.mark_deleted(smallestBodyIndex);
 }
@@ -188,14 +197,16 @@ void merge_regime(CelestialBodies &bodies,
 //Régimen super catastrófico obtenido de: Leinhardt & Stewart (2012)
 void super_catastrophic_disruption_regime(CelestialBodies &bodies,
     int largestBodyIndex, int smallestBodyIndex, double disruptionEnergy) {
-    double massL = bodies.get_mass(largestBodyIndex);
-    double massS = bodies.get_mass(smallestBodyIndex);
-    double totalMass = massL + massS;
-    double reducedMass = massL * massS / totalMass;
-    double relativeVelocity =
-        (bodies.get_velocity(largestBodyIndex) - bodies.get_velocity(smallestBodyIndex)).magnitude();
-    double actualImpactEnergy = specific_impact_energy(reducedMass, relativeVelocity, totalMass);
-    double mLR = mass_largest_remnant_supcat(actualImpactEnergy, disruptionEnergy, totalMass);
+    const double massL = bodies.get_mass(largestBodyIndex);
+    const double massS = bodies.get_mass(smallestBodyIndex);
+    const double totalMass = massL + massS;
+    const double reducedMass = massL * massS / totalMass;
+    const double dvx = bodies.get_velX(largestBodyIndex) - bodies.get_velX(smallestBodyIndex);
+    const double dvy = bodies.get_velY(largestBodyIndex) - bodies.get_velY(smallestBodyIndex);
+    const double dvz = bodies.get_velZ(largestBodyIndex) - bodies.get_velZ(smallestBodyIndex);
+    const double relativeVelocity = std::sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
+    const double actualImpactEnergy = specific_impact_energy(reducedMass, relativeVelocity, totalMass);
+    const double mLR = mass_largest_remnant_supcat(actualImpactEnergy, disruptionEnergy, totalMass);
     compute_remnant_properties_and_velocities(bodies,
         largestBodyIndex, smallestBodyIndex, mLR, 1, 2);
 }
@@ -217,31 +228,28 @@ void disruption_regime(CelestialBodies &bodies,
 //Régimen hit-and-run obtenido de: Leinhardt & Stewart (2012)
 void hit_and_run_regime(CelestialBodies &bodies,
     int largestBodyIndex, int smallestBodyIndex, double massInteract) {
-    double massL = bodies.get_mass(largestBodyIndex);
-    double massS = bodies.get_mass(smallestBodyIndex);
-    double radiusL = bodies.get_radius(largestBodyIndex);
-    double radiusS = bodies.get_radius(smallestBodyIndex);
-    Vec3 velL = bodies.get_velocity(largestBodyIndex);
-    Vec3 velS = bodies.get_velocity(smallestBodyIndex);
+    const double massL = bodies.get_mass(largestBodyIndex);
+    const double massS = bodies.get_mass(smallestBodyIndex);
+    const double radiusL = bodies.get_radius(largestBodyIndex);
+    const double radiusS = bodies.get_radius(smallestBodyIndex);
+    const Vec3 velL(bodies.get_velX(largestBodyIndex), bodies.get_velY(largestBodyIndex), bodies.get_velZ(largestBodyIndex));
+    const Vec3 velS(bodies.get_velX(smallestBodyIndex), bodies.get_velY(smallestBodyIndex), bodies.get_velZ(smallestBodyIndex));
 
     const double impactVelocity = (velL - velS).magnitude();
-    double density = density_by_mass_and_radius(massS, radiusS);
-    double combRadius = radius_by_density_and_mass(massS + massInteract, density);
-    double densityL = density_by_mass_and_radius(massL, radiusL);
-    double densityS = density_by_mass_and_radius(massS, radiusS);
-    double avgDensity = (densityL + densityS)/2;
-    // double bParameter = sin(collision_angle(velL, velS,
-    //     bodies.get_position(largestBodyIndex), bodies.get_position(smallestBodyIndex)));
-    double disruptionCurve = disruption_curve(combRadius, avgDensity);
-    double critImpVelMod = critical_impact_velocity_mod(combRadius, avgDensity);
-    double reducedMass = massS * massInteract/
-        (massS + massInteract);
-    double relationMass = massInteract / massS;
-    double disruptionCriterion = disruption_criterion(disruptionCurve, relationMass);
-    double critImpVel = critical_impact_velocity(critImpVelMod, relationMass);
-    double specificImpEnergy = specific_impact_energy(reducedMass, impactVelocity,
+    const double density = density_by_mass_and_radius(massS, radiusS);
+    const double combRadius = radius_by_density_and_mass(massS + massInteract, density);
+    const double densityL = density_by_mass_and_radius(massL, radiusL);
+    const double densityS = density_by_mass_and_radius(massS, radiusS);
+    const double avgDensity = (densityL + densityS) / 2;
+    const double disruptionCurve = disruption_curve(combRadius, avgDensity);
+    const double critImpVelMod = critical_impact_velocity_mod(combRadius, avgDensity);
+    const double reducedMass = massS * massInteract / (massS + massInteract);
+    const double relationMass = massInteract / massS;
+    const double disruptionCriterion = disruption_criterion(disruptionCurve, relationMass);
+    const double critImpVel = critical_impact_velocity(critImpVelMod, relationMass);
+    const double specificImpEnergy = specific_impact_energy(reducedMass, impactVelocity,
         massS + massInteract);
-    double massLargestRemnant = mass_largest_remnant(specificImpEnergy,
+    const double massLargestRemnant = mass_largest_remnant(specificImpEnergy,
         disruptionCriterion, massS + massInteract);
     if (relationMass < 1.1 and relationMass > 0.9) {
         compute_remnant_properties_and_velocities(bodies,
@@ -296,22 +304,22 @@ double collision_angle(const Vec3 &vel1, const Vec3 &vel2, const Vec3& center1, 
 
 //Adaptado de: Leinhardt & Stewart (2012). Ecuación (10)
 double mass_interact(CelestialBodies &bodies, int largestBodyIndex, int smallestBodyIndex) {
-    double massL = bodies.get_mass(largestBodyIndex);
-    double radiusL = bodies.get_radius(largestBodyIndex);
-    Vec3 posL = bodies.get_position(largestBodyIndex);
-    Vec3 velL = bodies.get_velocity(largestBodyIndex);
-    double massS = bodies.get_mass(smallestBodyIndex);
-    double radiusS = bodies.get_radius(smallestBodyIndex);
-    Vec3 posS = bodies.get_position(smallestBodyIndex);
-    Vec3 velS = bodies.get_velocity(smallestBodyIndex);
+    const double massL = bodies.get_mass(largestBodyIndex);
+    const double radiusL = bodies.get_radius(largestBodyIndex);
+    const Vec3 posL(bodies.get_posX(largestBodyIndex), bodies.get_posY(largestBodyIndex), bodies.get_posZ(largestBodyIndex));
+    const Vec3 velL(bodies.get_velX(largestBodyIndex), bodies.get_velY(largestBodyIndex), bodies.get_velZ(largestBodyIndex));
+    const double massS = bodies.get_mass(smallestBodyIndex);
+    const double radiusS = bodies.get_radius(smallestBodyIndex);
+    const Vec3 posS(bodies.get_posX(smallestBodyIndex), bodies.get_posY(smallestBodyIndex), bodies.get_posZ(smallestBodyIndex));
+    const Vec3 velS(bodies.get_velX(smallestBodyIndex), bodies.get_velY(smallestBodyIndex), bodies.get_velZ(smallestBodyIndex));
 
-    double collisionAngle = collision_angle(velL, velS, posL, posS);
-    double l_parameter = (posL - posS).magnitude() * (1 - sin(collisionAngle));
-    double density1 = density_by_mass_and_radius(massL, radiusL);
-    double density2 = density_by_mass_and_radius(massS, radiusS);
-    double avgDensity = (density1 + density2)/2;
-    return avgDensity * std::numbers::pi * l_parameter*l_parameter *
-        (radiusS - l_parameter/3.0);
+    const double collisionAngle = collision_angle(velL, velS, posL, posS);
+    const double l_parameter = (posL - posS).magnitude() * (1 - sin(collisionAngle));
+    const double density1 = density_by_mass_and_radius(massL, radiusL);
+    const double density2 = density_by_mass_and_radius(massS, radiusS);
+    const double avgDensity = (density1 + density2) / 2;
+    return avgDensity * std::numbers::pi * l_parameter * l_parameter *
+        (radiusS - l_parameter / 3.0);
 }
 
 //Obtenido de: Leinhardt & Stewart (2012). Ecuación (28)
@@ -393,40 +401,44 @@ double density_by_mass_and_radius(double mass, double radius) {
 
 void refresh_body(CelestialBodies &bodies, int indexBody, double newMass,
     const Vec3 &newVelocity) {
-    double currentMass = bodies.get_mass(indexBody);
-    double currentRadius = bodies.get_radius(indexBody);
-    double density = density_by_mass_and_radius(currentMass, currentRadius);
+    const double currentMass = bodies.get_mass(indexBody);
+    const double currentRadius = bodies.get_radius(indexBody);
+    const double density = density_by_mass_and_radius(currentMass, currentRadius);
     bodies.set_mass(newMass, indexBody);
-    double newRadius = radius_by_density_and_mass(newMass, density);
+    const double newRadius = radius_by_density_and_mass(newMass, density);
     bodies.set_radius(newRadius, indexBody);
-    bodies.set_velocity(newVelocity, indexBody);
+    bodies.set_velocity(indexBody, newVelocity.get_x(), newVelocity.get_y(), newVelocity.get_z());
 }
 
 //para separar los cuerpos después de la colision
 void fix_positions_after_fragmentation(CelestialBodies &bodies,
     int largestBodyIndex, int smallestBodyIndex) {
-    double largestBodyMass = bodies.get_mass(largestBodyIndex);
-    double largestBodyRadius = bodies.get_radius(largestBodyIndex);
-    Vec3 largestBodyPos = bodies.get_position(largestBodyIndex);
-    double smallestBodyMass = bodies.get_mass(smallestBodyIndex);
-    double smallestBodyRadius = bodies.get_radius(smallestBodyIndex);
-    Vec3 smallestBodyPos = bodies.get_position(smallestBodyIndex);
+    const double largestBodyMass = bodies.get_mass(largestBodyIndex);
+    const double largestBodyRadius = bodies.get_radius(largestBodyIndex);
+    const double lpx = bodies.get_posX(largestBodyIndex);
+    const double lpy = bodies.get_posY(largestBodyIndex);
+    const double lpz = bodies.get_posZ(largestBodyIndex);
+    const double smallestBodyMass = bodies.get_mass(smallestBodyIndex);
+    const double smallestBodyRadius = bodies.get_radius(smallestBodyIndex);
+    const double spx = bodies.get_posX(smallestBodyIndex);
+    const double spy = bodies.get_posY(smallestBodyIndex);
+    const double spz = bodies.get_posZ(smallestBodyIndex);
 
-    double penetration = largestBodyRadius + smallestBodyRadius -
-        (largestBodyPos-smallestBodyPos).magnitude();
+    const double dx = spx - lpx;
+    const double dy = spy - lpy;
+    const double dz = spz - lpz;
+    const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const double penetration = largestBodyRadius + smallestBodyRadius - dist;
     if (penetration > 0) {
-        Vec3 normal;
-        Vec3 delta = smallestBodyPos - largestBodyPos;
-        double dist = delta.magnitude();
-        if (dist < 1e-8) normal = Vec3(1,0,0);
-        else normal = delta/dist;
-        double totalMass = largestBodyMass + smallestBodyMass;
-
-        double w1 = smallestBodyMass / totalMass;
-        double w2 = largestBodyMass / totalMass;
-
-        bodies.set_position(largestBodyPos - normal * penetration * w1, largestBodyIndex);
-        bodies.set_position(smallestBodyPos + normal * penetration * w2, smallestBodyIndex);
+        double nx = 1.0, ny = 0.0, nz = 0.0;
+        if (dist >= 1e-8) {
+            nx = dx / dist; ny = dy / dist; nz = dz / dist;
+        }
+        const double totalMass = largestBodyMass + smallestBodyMass;
+        const double w1 = smallestBodyMass / totalMass;
+        const double w2 = largestBodyMass / totalMass;
+        bodies.set_position(largestBodyIndex, lpx - nx * penetration * w1, lpy - ny * penetration * w1, lpz - nz * penetration * w1);
+        bodies.set_position(smallestBodyIndex, spx + nx * penetration * w2, spy + ny * penetration * w2, spz + nz * penetration * w2);
     }
 }
 
@@ -440,11 +452,11 @@ double mass_largest_remnant_supcat(double specificImpEnergySC, double disruption
 
 void compute_remnant_properties_and_velocities(CelestialBodies &bodies,
     int largestBodyIndex, int smallestBodyIndex, double mLR, int N1, int N2) {
-    double massL = bodies.get_mass(largestBodyIndex);
-    double massS = bodies.get_mass(smallestBodyIndex);
-    double totalMass = massL + massS;
-    Vec3 velL = bodies.get_velocity(largestBodyIndex);
-    Vec3 velS = bodies.get_velocity(smallestBodyIndex);
+    const double massL = bodies.get_mass(largestBodyIndex);
+    const double massS = bodies.get_mass(smallestBodyIndex);
+    const double totalMass = massL + massS;
+    const Vec3 velL(bodies.get_velX(largestBodyIndex), bodies.get_velY(largestBodyIndex), bodies.get_velZ(largestBodyIndex));
+    const Vec3 velS(bodies.get_velX(smallestBodyIndex), bodies.get_velY(smallestBodyIndex), bodies.get_velZ(smallestBodyIndex));
 
     mLR = std::clamp(mLR, 0.0, totalMass);
     double mSLR = mass_second_largest_remnant(mLR, totalMass, N1, N2);
@@ -455,12 +467,13 @@ void compute_remnant_properties_and_velocities(CelestialBodies &bodies,
         return;
     }
 
-    Vec3 initialMomentum = momentum(velL, massL, velS, massS);
-    Vec3 vCM = (velL * massL + velS * massS) / totalMass;
+    const Vec3 initialMomentum = momentum(velL, massL, velS, massS);
+    const Vec3 vCM = (velL * massL + velS * massS) / totalMass;
 
-    double collisionAngle = collision_angle(velL, velS,
-        bodies.get_position(largestBodyIndex), bodies.get_position(smallestBodyIndex));
-    double bParameter = sin(collisionAngle);
+    const Vec3 posL(bodies.get_posX(largestBodyIndex), bodies.get_posY(largestBodyIndex), bodies.get_posZ(largestBodyIndex));
+    const Vec3 posS(bodies.get_posX(smallestBodyIndex), bodies.get_posY(smallestBodyIndex), bodies.get_posZ(smallestBodyIndex));
+    const double collisionAngle = collision_angle(velL, velS, posL, posS);
+    const double bParameter = sin(collisionAngle);
 
     Vec3 newVelLR;
     if (bParameter == 0)
@@ -476,7 +489,7 @@ void compute_remnant_properties_and_velocities(CelestialBodies &bodies,
 
     refresh_body(bodies, largestBodyIndex, mLR, newVelLR);
     refresh_body(bodies, smallestBodyIndex, mSLR, newVelLR);
-    Vec3 newVelSLR = (initialMomentum - newVelLR * mLR) / mSLR;
-    bodies.set_velocity(newVelSLR, smallestBodyIndex);
+    const Vec3 newVelSLR = (initialMomentum - newVelLR * mLR) / mSLR;
+    bodies.set_velocity(smallestBodyIndex, newVelSLR.get_x(), newVelSLR.get_y(), newVelSLR.get_z());
     fix_positions_after_fragmentation(bodies, largestBodyIndex, smallestBodyIndex);
 }
