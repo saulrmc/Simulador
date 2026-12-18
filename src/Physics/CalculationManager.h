@@ -26,7 +26,8 @@ class CalculationManager {
     ~CalculationManager();
     void create_structure();
     void reinsert_bodies(CelestialBodies &bodies);
-    void update_forces(CelestialBodies &bodies);
+    void update_tree(CelestialBodies &bodies);
+    void update_tree_n_forces(CelestialBodies &bodies);
     void step(CelestialBodies &bodies);
 
     void preserve_root_and_update_forces(CelestialBodies &bodies);

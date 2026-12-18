@@ -10,5 +10,6 @@
 
 void leapfrog_integration_kick(CelestialBodies &);
 void leapfrog_integration_drift(CelestialBodies &);
+void leapfrog_integration_kick_drift(CelestialBodies &bodies);
 
 #endif //SIMULADORGRAVITACIONAL_LEAPFROGKDK_H
