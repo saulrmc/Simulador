@@ -4,12 +4,18 @@
 
 #ifndef SIMULADORGRAVITACIONAL_PHYSICS_H
 #define SIMULADORGRAVITACIONAL_PHYSICS_H
+#include <immintrin.h>
 #include "Vec3.h"
 #include "PhysicsUtils.h"
 
 void force_exerted_from_to(const double m1, const double x1, const double y1, const double z1,
     const double m2, const double x2, const double y2, const double z2,
     double &fx, double &fy, double &fz);
+
+void force_exerted_from_to(
+    __m256d m1s, __m256d x1s, __m256d y1s, __m256d z1s,
+    __m256d m2s, __m256d x2s, __m256d y2s, __m256d z2s,
+    __m256d &fxs, __m256d &fys, __m256d &fzs) ;
 
 Vec3 force_exerted_from_to(const double m1, const Vec3& position1,
     const double m2, const Vec3& position2);

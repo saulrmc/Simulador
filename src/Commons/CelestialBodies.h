@@ -51,6 +51,11 @@ class CelestialBodies {
     double get_forceZ(int index) const;
     void set_forceZ(const double z, int index);
 
+    const double* get_posX_data() const;
+    const double* get_posY_data() const;
+    const double* get_posZ_data() const;
+    const double* get_masses_data() const;
+
     void push_back_name(const std::string &name);
     void push_back_velocity(const Vec3 &velocity);
     void push_back_velocity(const double x, const double y, const double z);
@@ -256,6 +261,22 @@ inline double CelestialBodies::get_forceZ(int index) const {
 
 inline void CelestialBodies::set_forceZ(const double z, int index) {
     forceZs[index] = z;
+}
+
+inline const double * CelestialBodies::get_posX_data() const {
+    return posXs.data();
+}
+
+inline const double * CelestialBodies::get_posY_data() const {
+    return posYs.data();
+}
+
+inline const double * CelestialBodies::get_posZ_data() const {
+    return posZs.data();
+}
+
+inline const double * CelestialBodies::get_masses_data() const {
+    return masses.data();
 }
 
 inline void CelestialBodies::push_back_name(const std::string &name) {

@@ -29,8 +29,7 @@ private:
     void create_children();
 
     ElementOctree element_octree;
-    NodeOctree *children[8]{};
-    //std::vector<NodeOctree*> children;
+    NodeOctree* children = nullptr; //puntero al primer hijo
 
     //el index 0 y 1 para xMin y xMax
     //el index 2 y 3 para yMin & yMax
@@ -39,18 +38,15 @@ private:
 };
 
 
-inline NodeOctree::NodeOctree() {
-}
+inline NodeOctree::NodeOctree() = default;
 
 inline bool NodeOctree::has_children() const {
-    return this->children[0] != nullptr;
-    //return !children.empty();
+    return children != nullptr;
 }
 
-inline const NodeOctree * NodeOctree::n_child(int index) const {
-    if (!this->has_children())return nullptr;
-    NodeOctree * n_child = children[index];
-    return n_child;
+inline const NodeOctree* NodeOctree::n_child(int index) const {
+    if (!children) return nullptr;
+    return &children[index];
 }
 
 

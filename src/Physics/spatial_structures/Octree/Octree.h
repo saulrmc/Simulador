@@ -9,6 +9,7 @@
 #include "../geometry.h"
 #include "../../Physics.h"
 #include "CelestialBodies.h"
+#include "../../../Commons/SimdOps.h"
 
 class Octree : public SpatialStructure<Octree> {
     friend class SpatialStructure<Octree>;
@@ -40,7 +41,7 @@ private:
         double bodyMass, double &fx, double &fy, double &fz);
     void iterative_calc_forces(CelestialBodies& bodies,
         int bodyIndex, double px, double py, double pz,
-    double bodyMass, double &fx, double &fy, double &fz);
+    double bodyMass, double &fx, double &fy, double &fz) const;
     uint8_t octant_for_position(Vec3 position, Vec3& center);
 
     template<typename Callback>
@@ -63,7 +64,7 @@ private:
         if ((dx * dx + dy * dy + dz * dz) > r * r) return;
         if (node->has_children()) {
             for (int i = 0; i < 8; i++)
-                recursive_query_region(node->children[i], on_pair, bodies, bodyIndex);
+                recursive_query_region(&node->children[i], on_pair, bodies, bodyIndex);
         }
         else {
             for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
