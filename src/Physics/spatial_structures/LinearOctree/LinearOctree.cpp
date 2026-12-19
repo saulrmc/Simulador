@@ -17,23 +17,7 @@ void LinearOctree::create_space_impl() {
 }
 
 void LinearOctree::reorder_data(CelestialBodies &bodies) {
-    //Permutación en el lugar: el elemento i debe terminar con el cuerpo A[σ(i)],
-    //donde σ(i) = elements[i].bodyIndex. Se recorren los ciclos de σ y se rota
-    //los cuerpos hacia atrás a lo largo de cada ciclo con swaps adyacentes.
-    size_t n = elements.size();
-    for (size_t i = 0; i < n; ++i) {
-        if (elements[i].get_body_index() == static_cast<int>(i)) continue;
-        std::vector<size_t> cycle;
-        cycle.push_back(i);
-        size_t cur = elements[i].get_body_index();
-        while (cur != i) {
-            cycle.push_back(cur);
-            cur = elements[cur].get_body_index();
-        }
-        for (size_t k = 0; k + 1 < cycle.size(); ++k)
-            bodies.swap(cycle[k], cycle[k + 1]);
-        for (size_t c : cycle) elements[c].bodyIndex = c;
-    }
+    morton::reorder_bodies_by_index(bodies, elements);
 }
 
 void LinearOctree::insert_impl(CelestialBodies &bodies) {

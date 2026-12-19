@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "LinearElement.h"
+#include "../../space_filling_curves/Morton.h"
 #include "../SpatialStructure.h"
 #include "../geometry.h"
 #include "../../Physics.h"
