@@ -12,7 +12,7 @@ void create_body(CelestialBodies &bodies, const std::string &name,
     bodies.push_back_name(name);
     bodies.push_back_position(position);
     bodies.push_back_velocity(velocity);
-    bodies.push_back_force(Vec3(0, 0, 0));
+    bodies.push_back_acceleration(Vec3(0, 0, 0));
     bodies.push_back_mass(mass);
     bodies.push_back_radius(radius);
     bodies.push_back_deleted(false);
@@ -22,7 +22,7 @@ void delete_body(CelestialBodies &bodies, const int index) {
     bodies.set_name(bodies.back_name(), index);
     bodies.set_position(bodies.back_position(), index);
     bodies.set_velocity(bodies.back_velocity(), index);
-    bodies.set_force(bodies.back_force(), index);
+    bodies.set_acceleration(bodies.back_acceleration(), index);
     bodies.set_mass(bodies.back_mass(), index);
     bodies.set_radius(bodies.back_radius(), index);
     bodies.mark_deleted(index);
@@ -30,7 +30,7 @@ void delete_body(CelestialBodies &bodies, const int index) {
     bodies.pop_back_name();
     bodies.pop_back_position();
     bodies.pop_back_velocity();
-    bodies.pop_back_force();
+    bodies.pop_back_acceleration();
     bodies.pop_back_mass();
     bodies.pop_back_radius();
     bodies.pop_back_deleted();

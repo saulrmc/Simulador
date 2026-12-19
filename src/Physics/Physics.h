@@ -17,11 +17,25 @@ void force_exerted_from_to(
     __m256d m2s, __m256d x2s, __m256d y2s, __m256d z2s,
     __m256d &fxs, __m256d &fys, __m256d &fzs) ;
 
+void acc_exerted_from_to(const double m1, const double x1, const double y1, const double z1,
+    const double x2, const double y2, const double z2,
+    double &ax, double &ay, double &az);
+
+void acc_exerted_from_to(
+    __m256d m1s, __m256d x1s, __m256d y1s, __m256d z1s,
+    __m256d x2s, __m256d y2s, __m256d z2s,
+    __m256d &axs, __m256d &ays, __m256d &azs);
+
 Vec3 force_exerted_from_to(const double m1, const Vec3& position1,
     const double m2, const Vec3& position2);
 
 void next_velocity_for_delta_time(const double deltaTime, const double m,
     const double fx, const double fy, const double fz,
+    const double vx, const double vy, const double vz,
+    double &outX, double &outY, double &outZ);
+
+void next_velocity_for_delta_time(const double deltaTime,
+    const double ax, const double ay, const double az,
     const double vx, const double vy, const double vz,
     double &outX, double &outY, double &outZ);
 

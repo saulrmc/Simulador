@@ -44,13 +44,23 @@ private:
     void reorder_data(CelestialBodies & bodies);
     void insert_impl(CelestialBodies& bodies);
     void calc_forces_impl(CelestialBodies& bodies);
+    // void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex,
+    //     double px, double py, double pz, double bodyMass,
+    //     double &fx, double &fy, double &fz,
+    //     int nodeIndex, int depth);
     void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex,
-        double px, double py, double pz, double bodyMass,
-        double &fx, double &fy, double &fz,
+        double px, double py, double pz,
+        double &ax, double &ay, double &az,
         int nodeIndex, int depth);
+    // void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
+    //     double px, double py, double pz, double bodyMass,
+    //     double &fx, double &fy, double &fz,
+    //     uint64_t a, uint64_t b, int depth, double cellSize, double mass,
+    //     double comX, double comY, double comZ,
+    //     const std::vector<VirtualNode>& vnodes, uint32_t vnode);
     void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
-        double px, double py, double pz, double bodyMass,
-        double &fx, double &fy, double &fz,
+        double px, double py, double pz,
+        double &ax, double &ay, double &az,
         uint64_t a, uint64_t b, int depth, double cellSize, double mass,
         double comX, double comY, double comZ,
         const std::vector<VirtualNode>& vnodes, uint32_t vnode);

@@ -36,12 +36,18 @@ private:
 
     NodeOctree* root;
     void iterative_insert(const CelestialBodies& bodies, int indexBody);
+    // void recursively_calc_forces(const NodeOctree* node,
+    //     CelestialBodies& bodies, int bodyIndex, double px, double py, double pz,
+    //     double bodyMass, double &fx, double &fy, double &fz);
     void recursively_calc_forces(const NodeOctree* node,
         CelestialBodies& bodies, int bodyIndex, double px, double py, double pz,
-        double bodyMass, double &fx, double &fy, double &fz);
+        double &ax, double &ay, double &az);
+    // void iterative_calc_forces(CelestialBodies& bodies,
+    //     int bodyIndex, double px, double py, double pz,
+    //     double &ax, double &ay, double &az) const;
     void iterative_calc_forces(CelestialBodies& bodies,
         int bodyIndex, double px, double py, double pz,
-    double bodyMass, double &fx, double &fy, double &fz) const;
+    double &ax, double &ay, double &az) const;
     uint8_t octant_for_position(Vec3 position, Vec3& center);
 
     template<typename Callback>

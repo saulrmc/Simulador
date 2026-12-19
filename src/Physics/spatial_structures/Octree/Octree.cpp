@@ -79,7 +79,7 @@ void Octree::iterative_insert(const CelestialBodies& bodies, int indexBody) {
 
 void Octree::recursively_calc_forces(const NodeOctree* node,
     CelestialBodies& bodies, int bodyIndex, double px, double py, double pz,
-    double bodyMass, double &fx, double &fy, double &fz) {
+    double &ax, double &ay, double &az) {
     if (!node || node->element_octree.mass == 0) return;
     const double comX = node->element_octree.centerOfMass.get_x();
     const double comY = node->element_octree.centerOfMass.get_y();
@@ -103,14 +103,18 @@ void Octree::recursively_calc_forces(const NodeOctree* node,
         std::abs(py - c.get_y()) <= half &&
         std::abs(pz - c.get_z()) <= half;
         if (!contains) {
-            double dfx = 0.0, dfy = 0.0, dfz = 0.0;
-            force_exerted_from_to(
+            double dax = 0.0, day = 0.0, daz = 0.0;
+            // force_exerted_from_to(
+            //     node->element_octree.mass, comX, comY, comZ,
+            //     bodyMass, px, py, pz,
+            //     dfx, dfy, dfz);
+            acc_exerted_from_to(
                 node->element_octree.mass, comX, comY, comZ,
-                bodyMass, px, py, pz,
-                dfx, dfy, dfz);
-            fx += dfx;
-            fy += dfy;
-            fz += dfz;
+                px, py, pz,
+                dax, day, daz);
+            ax += dax;
+            ay += day;
+            az += daz;
             return;
         }
         //si lo contiene entonces no se debe aproximar nada
@@ -119,26 +123,31 @@ void Octree::recursively_calc_forces(const NodeOctree* node,
         for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
             int otherIndex = node->element_octree.indexBodies[i];
             if (otherIndex != bodyIndex) {
-                double dfx = 0.0, dfy = 0.0, dfz = 0.0;
-                force_exerted_from_to(
+                double dax = 0.0, day = 0.0, daz = 0.0;
+                // force_exerted_from_to(
+                //     bodies.get_mass(otherIndex),
+                //     bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
+                //     bodyMass, px, py, pz,
+                //     dfx, dfy, dfz);
+                acc_exerted_from_to(
                     bodies.get_mass(otherIndex),
                     bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
-                    bodyMass, px, py, pz,
-                    dfx, dfy, dfz);
-                fx += dfx;
-                fy += dfy;
-                fz += dfz;
+                    px, py, pz,
+                    dax, day, daz);
+                ax += dax;
+                ay += day;
+                az += daz;
             }
         }
         return;
     }
     for (int i = 0; i < 8; i++)
-        recursively_calc_forces(&node->children[i], bodies, bodyIndex, px, py, pz, bodyMass, fx, fy, fz);
+        recursively_calc_forces(&node->children[i], bodies, bodyIndex, px, py, pz, ax, ay, az);
 }
 
 void Octree::iterative_calc_forces(CelestialBodies& bodies,
     int bodyIndex, double px, double py, double pz,
-    double bodyMass, double &fx, double &fy, double &fz) const {
+    double &ax, double &ay, double &az) const {
     if (!root || root->element_octree.mass == 0) return;
     const NodeOctree* stack[256];
     int top = 0;
@@ -167,14 +176,18 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
             std::abs(py - c.get_y()) <= half &&
             std::abs(pz - c.get_z()) <= half;
             if (!contains) {
-                double dfx = 0.0, dfy = 0.0, dfz = 0.0;
-                force_exerted_from_to(
+                double dax = 0.0, day = 0.0, daz = 0.0;
+                // force_exerted_from_to(
+                //     node->element_octree.mass, comX, comY, comZ,
+                //     bodyMass, px, py, pz,
+                //     dfx, dfy, dfz);
+                acc_exerted_from_to(
                     node->element_octree.mass, comX, comY, comZ,
-                    bodyMass, px, py, pz,
-                    dfx, dfy, dfz);
-                fx += dfx;
-                fy += dfy;
-                fz += dfz;
+                    px, py, pz,
+                    dax, day, daz);
+                ax += dax;
+                ay += day;
+                az += daz;
                 continue;
             }
             //si lo contiene entonces no se debe aproximar nada
@@ -183,15 +196,20 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
             for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
                 int otherIndex = node->element_octree.indexBodies[i];
                 if (otherIndex != bodyIndex) {
-                    double dfx = 0.0, dfy = 0.0, dfz = 0.0;
-                    force_exerted_from_to(
+                    double dax = 0.0, day = 0.0, daz = 0.0;
+                    // force_exerted_from_to(
+                    //     bodies.get_mass(otherIndex),
+                    //     bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
+                    //     bodyMass, px, py, pz,
+                    //     dfx, dfy, dfz);
+                    acc_exerted_from_to(
                         bodies.get_mass(otherIndex),
                         bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
-                        bodyMass, px, py, pz,
-                        dfx, dfy, dfz);
-                    fx += dfx;
-                    fy += dfy;
-                    fz += dfz;
+                        px, py, pz,
+                        dax, day, daz);
+                    ax += dax;
+                    ay += day;
+                    az += daz;
                 }
             }
         }
@@ -208,7 +226,7 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 
 // void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //     int bodyIndex, double px, double py, double pz,
-//     double bodyMass, double &fx, double &fy, double &fz) const {
+//     double &ax, double &ay, double &az) const {
 //     if (!root || root->element_octree.mass == 0) return;
 //     const NodeOctree* stack[256];
 //     int top = 0;
@@ -237,14 +255,18 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //             std::abs(py - c.get_y()) <= half &&
 //             std::abs(pz - c.get_z()) <= half;
 //             if (!contains) {
-//                 double dfx = 0.0, dfy = 0.0, dfz = 0.0;
-//                 force_exerted_from_to(
+//                 double dax = 0.0, day = 0.0, daz = 0.0;
+//                 // force_exerted_from_to(
+//                 //     node->element_octree.mass, comX, comY, comZ,
+//                 //     bodyMass, px, py, pz,
+//                 //     dfx, dfy, dfz);
+//                 acc_exerted_from_to(
 //                     node->element_octree.mass, comX, comY, comZ,
-//                     bodyMass, px, py, pz,
-//                     dfx, dfy, dfz);
-//                 fx += dfx;
-//                 fy += dfy;
-//                 fz += dfz;
+//                     px, py, pz,
+//                     dax, day, daz);
+//                 ax += dax;
+//                 ay += day;
+//                 az += daz;
 //                 continue;
 //             }
 //             //si lo contiene entonces no se debe aproximar nada
@@ -256,12 +278,11 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //             const double* basePosX = bodies.get_posX_data();
 //             const double* basePosY = bodies.get_posY_data();
 //             const double* basePosZ = bodies.get_posZ_data();
-//             __m256d fxs = _mm256_setzero_pd();
-//             __m256d fys = _mm256_setzero_pd();
-//             __m256d fzs = _mm256_setzero_pd();
+//             __m256d axs = _mm256_setzero_pd();
+//             __m256d ays = _mm256_setzero_pd();
+//             __m256d azs = _mm256_setzero_pd();
 //             size_t i = 0;
 //             for (; i + 4 <= node->element_octree.indexBodies.size(); i+=4) {
-//                 int otherIndex = node->element_octree.indexBodies[i];
 //                 __m128i othersIds = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&node->element_octree.indexBodies[i]));
 //                 //reemplazar la condicional con una comparación simultánea
 //                 __m128i cmp_eq = _mm_cmpeq_epi32(othersIds, _mm_set1_epi32(bodyIndex));
@@ -270,40 +291,49 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //                 //expansión de la máscara... es que uso el vector<int> normal ps
 //                 __m256d mask_pd = _mm256_castsi256_pd(_mm256_cvtepi32_epi64(mask32));
 //
-//                 __m256d bmass = _mm256_set1_pd(bodyMass);
-//
-//                 __m256d dfxs, dfys, dfzs;
-//                 force_exerted_from_to(
+//                 __m256d daxs, days, dazs;
+//                 // force_exerted_from_to(
+//                 //     _mm256_i32gather_pd(baseMass, othersIds, 8),
+//                 //     _mm256_i32gather_pd(basePosX, othersIds, 8),
+//                 //     _mm256_i32gather_pd(basePosY, othersIds, 8),
+//                 //     _mm256_i32gather_pd(basePosZ, othersIds, 8),
+//                 //     bmass,
+//                 //     _mm256_set1_pd(px), _mm256_set1_pd(py), _mm256_set1_pd(pz),
+//                 //     dfxs, dfys, dfzs);
+//                 acc_exerted_from_to(
 //                     _mm256_i32gather_pd(baseMass, othersIds, 8),
 //                     _mm256_i32gather_pd(basePosX, othersIds, 8),
 //                     _mm256_i32gather_pd(basePosY, othersIds, 8),
 //                     _mm256_i32gather_pd(basePosZ, othersIds, 8),
-//                     bmass,
 //                     _mm256_set1_pd(px), _mm256_set1_pd(py), _mm256_set1_pd(pz),
-//                     dfxs, dfys, dfzs);
+//                     daxs, days, dazs);
 //
-//                 fxs = _mm256_add_pd(fxs,_mm256_and_pd(dfxs, mask_pd));
-//                 fys = _mm256_add_pd(fys,_mm256_and_pd(dfys, mask_pd));
-//                 fzs = _mm256_add_pd(fzs,_mm256_and_pd(dfzs, mask_pd));
+//                 axs = _mm256_add_pd(axs,_mm256_and_pd(daxs, mask_pd));
+//                 ays = _mm256_add_pd(ays,_mm256_and_pd(days, mask_pd));
+//                 azs = _mm256_add_pd(azs,_mm256_and_pd(dazs, mask_pd));
 //             }
-//             fx += hsum_double_avx(fxs);
-//             fy += hsum_double_avx(fys);
-//             fz += hsum_double_avx(fzs);
+//             ax += hsum_double_avx(axs);
+//             ay += hsum_double_avx(ays);
+//             az += hsum_double_avx(azs);
 //             for (; i < node->element_octree.indexBodies.size(); ++i) {
 //                 int otherIndex = node->element_octree.indexBodies[i];
 //                 if (otherIndex == bodyIndex) continue;
-//                 double dfx = 0.0, dfy = 0.0, dfz = 0.0;
-//                 force_exerted_from_to(
+//                 double dax = 0.0, day = 0.0, daz = 0.0;
+//                 // force_exerted_from_to(
+//                 //     bodies.get_mass(otherIndex),
+//                 //     bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
+//                 //     bodyMass, px, py, pz, dfx, dfy, dfz);
+//                 acc_exerted_from_to(
 //                     bodies.get_mass(otherIndex),
 //                     bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
-//                     bodyMass, px, py, pz, dfx, dfy, dfz);
-//                 fx += dfx; fy += dfy; fz += dfz;
+//                     px, py, pz, dax, day, daz);
+//                 ax += dax; ay += day; az += daz;
 //             }
 //         }
 //         else {
 //             for (int i = 0; i < 8; i++) {
-//                 const NodeOctree* child = node->children[i];
-//                 if (child && child->element_octree.mass > 0) {
+//                 const NodeOctree* child = &node->children[i];
+//                 if (child->element_octree.mass > 0) {
 //                     stack[top++] = child;
 //                 }
 //             }
@@ -322,10 +352,13 @@ void Octree::calc_forces_impl(CelestialBodies& bodies) {
         const double px = bodies.get_posX(i);
         const double py = bodies.get_posY(i);
         const double pz = bodies.get_posZ(i);
-        const double bodyMass = bodies.get_mass(i);
-        double fx = 0.0, fy = 0.0, fz = 0.0;
-        // recursively_calc_forces(root, bodies, i, px, py, pz, bodyMass, fx, fy, fz);
-        iterative_calc_forces(bodies, i, px, py, pz, bodyMass, fx, fy, fz);
-        bodies.set_force(i, fx, fy, fz);
+        double ax = 0.0, ay = 0.0, az = 0.0;
+        // const double bodyMass = bodies.get_mass(i);
+        // double fx = 0.0, fy = 0.0, fz = 0.0;
+        // // recursively_calc_forces(root, bodies, i, px, py, pz, bodyMass, fx, fy, fz);
+        // iterative_calc_forces(bodies, i, px, py, pz, bodyMass, fx, fy, fz);
+        // bodies.set_acceleration(i, fx, fy, fz);
+        iterative_calc_forces(bodies, i, px, py, pz, ax, ay, az);
+        bodies.set_acceleration(i, ax, ay, az);
     }
 }

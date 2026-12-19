@@ -6,7 +6,6 @@
 #define SIMULADORGRAVITACIONAL_LEAPFROGKDK_H
 #include "../Commons/CelestialBodies.h"
 #include "Physics.h"
-#include <vector>
 
 void leapfrog_integration_kick(CelestialBodies &);
 void leapfrog_integration_drift(CelestialBodies &);
