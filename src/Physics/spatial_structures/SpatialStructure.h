@@ -20,7 +20,7 @@ public:
     void calc_forces(CelestialBodies& bodies) { static_cast<Derived*>(this)->calc_forces_impl(bodies); }
     void refresh_nodes(CelestialBodies& bodies) { static_cast<Derived*>(this)->refresh_nodes_impl(bodies); }
     void refresh_theta_value() { static_cast<Derived*>(this)->refresh_theta_value_impl(); }
-    void set_size(int s) { static_cast<Derived*>(this)->set_size_impl(s); }
+    void set_size(double s) { static_cast<Derived*>(this)->set_size_impl(s); }
     void set_center(Vec3 c) { static_cast<Derived*>(this)->set_center_impl(c); }
     double get_size() const { return static_cast<const Derived*>(this)->get_size_impl(); }
     Vec3 get_center() const { return static_cast<const Derived*>(this)->get_center_impl(); }

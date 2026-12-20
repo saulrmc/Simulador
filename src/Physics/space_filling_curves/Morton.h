@@ -11,9 +11,14 @@
 
 namespace morton {
 
+// Bits por coordenada en el código Morton. 3 * 21 = 63 bits caben en el
+// uint64_t usado por las máscaras _pdep_u64 de abajo.
+constexpr int kResolutionLevel = 10;
+static_assert(kResolutionLevel <= 21, "Morton: máximo 21 bits por coordenada");
+
 inline uint64_t encode3d(double posX, double posY, double posZ,
     double minPosX, double minPosY, double minPosZ,
-    int resolutionLevel, double size) {
+    double size, int bits = kResolutionLevel) {
     double normX = ((posX - minPosX) / size);
     double normY = ((posY - minPosY) / size);
     double normZ = ((posZ - minPosZ) / size);
@@ -24,7 +29,7 @@ inline uint64_t encode3d(double posX, double posY, double posZ,
     if (normZ < 0) normZ = 0;
     if (normZ > 1) normZ = 1;
 
-    uint32_t maxVal = 1u << resolutionLevel;
+    uint32_t maxVal = 1u << bits;
     uint32_t discrX = static_cast<uint32_t>(normX * maxVal);
     uint32_t discrY = static_cast<uint32_t>(normY * maxVal);
     uint32_t discrZ = static_cast<uint32_t>(normZ * maxVal);
@@ -42,6 +47,9 @@ inline uint64_t encode3d(double posX, double posY, double posZ,
 struct MortonIndex {
     uint64_t code = 0;
     int bodyIndex = -1;
+
+    int get_body_index() const { return bodyIndex; }
+    int& mutable_body_index() { return bodyIndex; }
 };
 
 template<typename Element>
@@ -68,6 +76,34 @@ inline void reorder_bodies_by_index(CelestialBodies &bodies, std::vector<Element
                 elements[c].set_body_index(static_cast<int>(c));
         }
     }
+}
+
+inline void recompute_codes(CelestialBodies &bodies, double size, const Vec3 &center) {
+    const Vec3 minPos = center - Vec3(size / 2.0, size / 2.0, size / 2.0);
+    const int n = static_cast<int>(bodies.size());
+    for (int i = 0; i < n; ++i) {
+        bodies.set_code(encode3d(
+            bodies.get_posX(i), bodies.get_posY(i), bodies.get_posZ(i),
+            minPos.get_x(), minPos.get_y(), minPos.get_z(), size), i);
+    }
+}
+
+inline void sort_bodies_by_morton(CelestialBodies &bodies, double size, const Vec3 &center) {
+    recompute_codes(bodies, size, center);
+
+    const int n = static_cast<int>(bodies.size());
+    std::vector<MortonIndex> order;
+    order.reserve(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i)
+        order.push_back(MortonIndex{bodies.get_code(i), i});
+
+    std::sort(order.begin(), order.end(),
+        [](const MortonIndex& a, const MortonIndex& b) {
+            if (a.code != b.code) return a.code < b.code;
+            return a.bodyIndex < b.bodyIndex;
+        });
+
+    reorder_bodies_by_index(bodies, order);
 }
 
 } // namespace morton

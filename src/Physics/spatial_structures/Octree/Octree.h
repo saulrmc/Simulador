@@ -23,7 +23,7 @@ private:
     void calc_forces_impl(CelestialBodies& bodies);
     void refresh_nodes_impl(CelestialBodies& bodies);
     void refresh_theta_value_impl();
-    void set_size_impl(int s);
+    void set_size_impl(double s);
     void set_center_impl(Vec3 c);
     double get_size_impl() const;
     Vec3 get_center_impl() const;
@@ -126,7 +126,7 @@ inline void Octree::refresh_theta_value_impl() {
     theta2 = theta * theta;
 }
 
-inline void Octree::set_size_impl(int s) {
+inline void Octree::set_size_impl(double s) {
     this->size = s;
 }
 

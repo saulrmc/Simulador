@@ -5,6 +5,7 @@
 #ifndef SIMULADORGRAVITACIONAL_CELESTIALBODY_H
 #define SIMULADORGRAVITACIONAL_CELESTIALBODY_H
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "Vec3.h"
@@ -29,6 +30,8 @@ class CelestialBodies {
     void set_mass(const double mass, int index);
     double get_radius(int index) const;
     void set_radius(const double radius, int index);
+    uint64_t get_code(int index) const;
+    void set_code(const uint64_t code, int index);
 
     int get_index() const;
     void set_index(const int index);
@@ -55,6 +58,7 @@ class CelestialBodies {
     const double* get_posY_data() const;
     const double* get_posZ_data() const;
     const double* get_masses_data() const;
+    const uint64_t* get_codes_data() const;
 
     void push_back_name(const std::string &name);
     void push_back_velocity(const Vec3 &velocity);
@@ -65,6 +69,7 @@ class CelestialBodies {
     void push_back_acceleration(const double x, const double y, const double z);
     void push_back_mass(const double mass);
     void push_back_radius(const double radius);
+    void push_back_code(const uint64_t code);
     void push_back_deleted(const bool deleted);
     void pop_back_name();
     void pop_back_velocity();
@@ -72,6 +77,7 @@ class CelestialBodies {
     void pop_back_acceleration();
     void pop_back_mass();
     void pop_back_radius();
+    void pop_back_code();
     void pop_back_deleted();
 
     bool is_deleted(int index) const;
@@ -85,9 +91,11 @@ class CelestialBodies {
     Vec3 back_acceleration() const;
     double back_mass() const;
     double back_radius() const;
+    uint64_t back_code() const;
     bool back_is_deleted() const;
 
     unsigned long int size() const;
+    void reserve(size_t capacity);
 
     void operator=(int index);
     bool operator==(int index) const;
@@ -98,6 +106,7 @@ private:
     std::vector<std::string> names{};
     std::vector<double> masses{};
     std::vector<double> radii{};
+    std::vector<uint64_t> codes{};
     std::vector<bool> deleted{};
     std::vector<double> posXs{};
     std::vector<double> posYs{};
@@ -115,6 +124,23 @@ inline CelestialBodies::CelestialBodies() {
 }
 
 inline CelestialBodies::~CelestialBodies() {
+}
+
+inline void CelestialBodies::reserve(size_t capacity) {
+    this->names.reserve(capacity);
+    this->velXs.reserve(capacity);
+    this->velYs.reserve(capacity);
+    this->velZs.reserve(capacity);
+    this->posXs.reserve(capacity);
+    this->posYs.reserve(capacity);
+    this->posZs.reserve(capacity);
+    this->accXs.reserve(capacity);
+    this->accYs.reserve(capacity);
+    this->accZs.reserve(capacity);
+    this->masses.reserve(capacity);
+    this->radii.reserve(capacity);
+    this->codes.reserve(capacity);
+    this->deleted.reserve(capacity);
 }
 
 inline std::string CelestialBodies::get_name(int index) const {
@@ -188,6 +214,14 @@ inline double CelestialBodies::get_radius(int index) const {
 
 inline void CelestialBodies::set_radius(const double radius, int index) {
     this->radii[index] = radius;
+}
+
+inline uint64_t CelestialBodies::get_code(int index) const {
+    return this->codes[index];
+}
+
+inline void CelestialBodies::set_code(const uint64_t code, int index) {
+    this->codes[index] = code;
 }
 
 
@@ -279,6 +313,10 @@ inline const double * CelestialBodies::get_masses_data() const {
     return masses.data();
 }
 
+inline const uint64_t * CelestialBodies::get_codes_data() const {
+    return codes.data();
+}
+
 inline void CelestialBodies::push_back_name(const std::string &name) {
     this->names.push_back(name);
 }
@@ -321,6 +359,10 @@ inline void CelestialBodies::push_back_radius(const double radius) {
     this->radii.push_back(radius);
 }
 
+inline void CelestialBodies::push_back_code(const uint64_t code) {
+    this->codes.push_back(code);
+}
+
 inline void CelestialBodies::pop_back_name() {
     this->names.pop_back();
 }
@@ -349,6 +391,10 @@ inline void CelestialBodies::pop_back_mass() {
 
 inline void CelestialBodies::pop_back_radius() {
     this->radii.pop_back();
+}
+
+inline void CelestialBodies::pop_back_code() {
+    this->codes.pop_back();
 }
 
 inline void CelestialBodies::push_back_deleted(const bool isDeleted) {
@@ -392,6 +438,7 @@ inline int CelestialBodies::apply_deletions() {
             this->accZs[idx] = this->accZs[last];
             this->masses[idx] = this->masses[last];
             this->radii[idx] = this->radii[last];
+            this->codes[idx] = this->codes[last];
             this->deleted[idx] = this->deleted[last];
         }
         this->names.pop_back();
@@ -406,6 +453,7 @@ inline int CelestialBodies::apply_deletions() {
         this->accZs.pop_back();
         this->masses.pop_back();
         this->radii.pop_back();
+        this->codes.pop_back();
         this->deleted.pop_back();
     }
     return (int)toDelete.size();
@@ -435,6 +483,10 @@ inline double CelestialBodies::back_radius() const {
     return this->radii.back();
 }
 
+inline uint64_t CelestialBodies::back_code() const {
+    return this->codes.back();
+}
+
 inline bool CelestialBodies::back_is_deleted() const {
     return this->deleted.back();
 }
@@ -452,6 +504,7 @@ inline unsigned long int CelestialBodies::size() const {
         and this->accZs.size() == n
         and this->masses.size() == n
         and this->radii.size() == n
+        and this->codes.size() == n
         and this->deleted.size() == n)
         return n;
     return 0;
@@ -470,6 +523,7 @@ inline void CelestialBodies::swap(size_t idx, size_t target_idx) {
     std::swap(this->accZs[idx], this->accZs[target_idx]);
     std::swap(this->masses[idx], this->masses[target_idx]);
     std::swap(this->radii[idx], this->radii[target_idx]);
+    std::swap(this->codes[idx], this->codes[target_idx]);
     using std::swap;
     swap(this->deleted[idx], this->deleted[target_idx]);
 }

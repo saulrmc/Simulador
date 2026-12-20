@@ -34,6 +34,8 @@ class CalculationManager {
 
     void leapfrog_integration_kdk(CelestialBodies &bodies);
     void root_space(CelestialBodies &bodies);
+    void set_fixed_space(double size, const Vec3 &center);
+    void prepare_initial_layout(CelestialBodies &bodies);
 
     // Tiempos de la última llamada a update_forces / leapfrog_integration_kdk,
     // en microsegundos. Los usan los benchmarks.
@@ -49,6 +51,9 @@ class CalculationManager {
 private:
     SpatialOctree *root;
     unsigned int numStep;
+    bool fixedSpace = false;
+    double fixedSpaceSize = 0.0;
+    Vec3 fixedSpaceCenter;
 };
 
 

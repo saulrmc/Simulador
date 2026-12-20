@@ -7,6 +7,8 @@
 #include <chrono>
 #include <iostream>
 
+#include "space_filling_curves/Morton.h"
+
 CalculationManager::CalculationManager() {
     root = new SpatialOctree();
     numStep=0;
@@ -158,14 +160,40 @@ void CalculationManager::leapfrog_integration_kdk(CelestialBodies &bodies) {
     //  TODO: Realmente vale la pena reconstruir el árbol siempre?
     // if (numStep % 5 == 0 || deleted > 0) update_forces(bodies);
     // else preserve_root_and_update_forces(bodies);
-    update_tree_n_forces(bodies);
+    if (!deleted) {
+        root->refresh_theta_value();
+        root->calc_forces(bodies);
+    }
+    else update_tree_n_forces(bodies);
 
     //update_forces(bodies);
     leapfrog_integration_kick(bodies);
 }
 
+void CalculationManager::set_fixed_space(double size, const Vec3 &center) {
+    fixedSpace = true;
+    fixedSpaceSize = size;
+    fixedSpaceCenter = center;
+    if (!root) root = new SpatialOctree();
+    root->set_size(fixedSpaceSize);
+    root->set_center(fixedSpaceCenter);
+}
+
+void CalculationManager::prepare_initial_layout(CelestialBodies &bodies) {
+    // Establece la geometría del espacio (bbox en ACCURATE, fija en los otros
+    // modos) y ordena el SoA una sola vez, antes de cualquier medición.
+    root_space(bodies);
+    if (root && bodies.size() > 0)
+        morton::sort_bodies_by_morton(bodies, root->get_size(), root->get_center());
+}
+
 void CalculationManager::root_space(CelestialBodies  &bodies) {
     if (!root) root = new SpatialOctree();
+    if (fixedSpace) {
+        root->set_size(fixedSpaceSize);
+        root->set_center(fixedSpaceCenter);
+        return;
+    }
     //el index 0 y 1 para xMin y xMax
     //el index 2 y 3 para yMin & yMax
     //el index 4 y 5 para zMin y zMax

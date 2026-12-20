@@ -42,7 +42,6 @@ public:
 
 private:
     void create_space_impl();
-    void reorder_data(CelestialBodies & bodies);
     void insert_impl(CelestialBodies& bodies);
     void calc_forces_impl(CelestialBodies& bodies);
     // void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex,
@@ -50,7 +49,7 @@ private:
     //     double &fx, double &fy, double &fz,
     //     int nodeIndex, int depth);
     void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex,
-        double px, double py, double pz,
+        uint64_t elementPos, double px, double py, double pz,
         double &ax, double &ay, double &az,
         int nodeIndex, int depth);
     // void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
@@ -60,7 +59,7 @@ private:
     //     double comX, double comY, double comZ,
     //     const std::vector<VirtualNode>& vnodes, uint32_t vnode);
     void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
-        double px, double py, double pz,
+        uint64_t elementPos, double px, double py, double pz,
         double &ax, double &ay, double &az,
         uint64_t a, uint64_t b, int depth, double cellSize, double mass,
         double comX, double comY, double comZ,
@@ -72,7 +71,7 @@ private:
     Vec3 cell_center_of(int nodeIndex, int depth) const;
     void refresh_nodes_impl(CelestialBodies& bodies);
     void refresh_theta_value_impl();
-    void set_size_impl(int size);
+    void set_size_impl(double size);
     void set_center_impl(Vec3 center);
     double get_size_impl() const;
     Vec3 get_center_impl() const;
@@ -95,7 +94,7 @@ private:
         //cuerpo cercano puede extenderse más allá del radio del consultado)
         double cellCenterX = 0.0, cellCenterY = 0.0, cellCenterZ = 0.0;
         cell_center_of(nodeIndex, depth, cellCenterX, cellCenterY, cellCenterZ);
-        const double cellHalf = (double)(spatialSize >> depth) / 2.0;
+        const double cellHalf = (spatialSize / static_cast<double>(uint64_t(1) << depth)) / 2.0;
         const double px = bodies.get_posX(bodyIndex), py = bodies.get_posY(bodyIndex), pz = bodies.get_posZ(bodyIndex);
         const double radius = bodies.get_radius(bodyIndex) + maxRadius[nodeIndex];
         const double cx = std::min(std::max(px, cellCenterX - cellHalf), cellCenterX + cellHalf);
@@ -175,6 +174,7 @@ private:
     }
 
     std::vector<LinearElement> elements;
+    std::vector<uint32_t> bodyToElement;
     std::vector<MassCenter> massCenters;
     std::vector<uint32_t> leafStart;
     std::vector<double> maxRadius;
@@ -185,16 +185,13 @@ private:
     std::vector<std::vector<VirtualNode>> leafVirtual;
     int numBodies;
     double theta;
-    int spatialSize;
+    double spatialSize;
     Vec3 spatialCenter;
-    Vec3 minPos;
-    uint8_t resolutionLevel; //max 21
     uint8_t treeDepth;
     uint64_t leafOffset;
 };
 
 inline LinearOctree::LinearOctree() {
-    resolutionLevel = 10;
     numBodies = 0;
     theta = 0;
     spatialSize = 0;
@@ -214,13 +211,11 @@ inline void LinearOctree::refresh_theta_value_impl() {
     else theta = 0.8;
 }
 
-inline void LinearOctree::set_size_impl(int size) {
+inline void LinearOctree::set_size_impl(double size) {
     this->spatialSize = size;
-    this->minPos = spatialCenter - Vec3(spatialSize / 2.0, spatialSize / 2.0, spatialSize / 2.0);
 }
 inline void LinearOctree::set_center_impl(Vec3 center) {
     this->spatialCenter = center;
-    this->minPos = spatialCenter - Vec3(spatialSize / 2.0, spatialSize / 2.0, spatialSize / 2.0);
 }
 inline double LinearOctree::get_size_impl() const {return this->spatialSize;}
 inline Vec3 LinearOctree::get_center_impl() const {return this->spatialCenter;}
