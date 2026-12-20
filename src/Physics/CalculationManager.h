@@ -37,8 +37,7 @@ class CalculationManager {
     void set_fixed_space(double size, const Vec3 &center);
     void prepare_initial_layout(CelestialBodies &bodies);
 
-    // Tiempos de la última llamada a update_forces / leapfrog_integration_kdk,
-    // en microsegundos. Los usan los benchmarks.
+    // Tiempos del ultimo step, en microsegundos. Los usan los benchmarks.
     double insTime, calcForcTime, kickTime, driftTime, collTime,
            uptMassTime, crtSpcTime, delTime, bboxTime;
 

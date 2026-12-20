@@ -79,7 +79,10 @@ void CalculationManager::update_tree(CelestialBodies &bodies) {
 
 void CalculationManager::update_tree_n_forces(CelestialBodies &bodies) {
     update_tree(bodies);
+    const auto start = std::chrono::steady_clock::now();
     root->calc_forces(bodies);
+    const auto end = std::chrono::steady_clock::now();
+    calcForcTime = std::chrono::duration<double, std::micro>(end - start).count();
 }
 
 
@@ -133,41 +136,43 @@ void CalculationManager::preserve_root_and_update_forces(CelestialBodies &bodies
 // }
 
 void CalculationManager::leapfrog_integration_kdk(CelestialBodies &bodies) {
-    //este codigo debe implementar una inicializacion de las fuerzas antes de ser llamado
-    //porque asume que todos los cuerpos ya tienen las fuerzas inicializadas/actualizadas
-    //este código debería ir antes del while principal del programa:
-    //update_forces(bodies);
-    std::chrono::duration<double, std::micro> total_time(0);
-    auto start = std::chrono::steady_clock::now();
-    //avanza de t a t + dt/2 pero solo las velocidades y luego avanza de t a t + dt
-    //y se actualiza el resto de atributos
-    //como las posiciones se actualizaron entonces el octree se debe actualizar
-    //porque solo representa un instante t de tiempo
-    leapfrog_integration_kick_drift(bodies);
-    auto end = std::chrono::steady_clock::now();
-    total_time = end - start;
-    kickTime = total_time.count();
+    // Este paso asume aceleraciones inicializadas/actualizadas para todos los cuerpos.
+    using clock = std::chrono::steady_clock;
+
+    auto start = clock::now();
+    leapfrog_integration_kick(bodies); // avanza velocidades de t a t + dt/2
+    auto end = clock::now();
+    kickTime = std::chrono::duration<double, std::micro>(end - start).count();
+
+    start = clock::now();
+    leapfrog_integration_drift(bodies); // avanza posiciones de t a t + dt
+    end = clock::now();
+    driftTime = std::chrono::duration<double, std::micro>(end - start).count();
 
     update_tree(bodies);
-    //acá se deberían resolver las colisiones pero ojo que las velocidades actualizadas van a ser de dt/2
-    std::chrono::duration<double, std::micro> total_time3(0);
-    start = std::chrono::steady_clock::now();
-    int deleted = collisions(root, bodies);
-    end = std::chrono::steady_clock::now();
-    total_time3 = end - start;
-    collTime = total_time3.count();
 
-    //  TODO: Realmente vale la pena reconstruir el árbol siempre?
-    // if (numStep % 5 == 0 || deleted > 0) update_forces(bodies);
-    // else preserve_root_and_update_forces(bodies);
+    // Las velocidades estan en t + dt/2 al resolver colisiones.
+    start = clock::now();
+    int deleted = collisions(root, bodies);
+    end = clock::now();
+    collTime = std::chrono::duration<double, std::micro>(end - start).count();
+
     if (!deleted) {
         root->refresh_theta_value();
+        start = clock::now();
         root->calc_forces(bodies);
+        end = clock::now();
+        calcForcTime = std::chrono::duration<double, std::micro>(end - start).count();
     }
-    else update_tree_n_forces(bodies);
+    else {
+        // update_tree_n_forces reconstruye el arbol y mide calcForcTime.
+        update_tree_n_forces(bodies);
+    }
 
-    //update_forces(bodies);
-    leapfrog_integration_kick(bodies);
+    start = clock::now();
+    leapfrog_integration_kick(bodies); // cierra velocidades a t + dt
+    end = clock::now();
+    kickTime += std::chrono::duration<double, std::micro>(end - start).count();
 }
 
 void CalculationManager::set_fixed_space(double size, const Vec3 &center) {
