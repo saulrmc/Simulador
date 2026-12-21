@@ -46,6 +46,7 @@ add_executable(SimuladorGravitacional main.cpp
 set_source_files_properties(
     src/Physics/CalculationManager.cpp
     src/Physics/spatial_structures/LinearOctree/LinearOctree.cpp
+    src/Physics/spatial_structures/Octree/Octree.cpp
     PROPERTIES COMPILE_OPTIONS "-mbmi2")
 find_package(OpenMP REQUIRED)
 target_link_libraries(SimuladorGravitacional OpenMP::OpenMP_CXX)

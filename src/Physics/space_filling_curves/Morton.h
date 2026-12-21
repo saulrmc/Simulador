@@ -52,6 +52,21 @@ struct MortonIndex {
     int& mutable_body_index() { return bodyIndex; }
 };
 
+inline bool less_by_morton(const CelestialBodies &bodies, int a, int b) {
+    const uint64_t codeA = bodies.get_code(a);
+    const uint64_t codeB = bodies.get_code(b);
+    if (codeA != codeB) return codeA < codeB;
+    return a < b;
+}
+
+template<typename Element>
+inline void sort_elements_by_morton(const CelestialBodies &bodies, std::vector<Element> &elements) {
+    std::sort(elements.begin(), elements.end(),
+        [&bodies](const Element& a, const Element& b) {
+            return less_by_morton(bodies, a.get_body_index(), b.get_body_index());
+        });
+}
+
 template<typename Element>
 inline void reorder_bodies_by_index(CelestialBodies &bodies, std::vector<Element> &elements) {
     //Permutación en el lugar: el elemento i debe terminar con el cuerpo A[σ(i)],

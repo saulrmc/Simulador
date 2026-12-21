@@ -35,7 +35,8 @@ private:
     }
 
     NodeOctree* root;
-    void iterative_insert(const CelestialBodies& bodies, int indexBody);
+    std::vector<uint32_t> orderedBodies;
+    void build_node(NodeOctree* node, CelestialBodies& bodies, uint32_t lo, uint32_t hi, int depth);
     // void recursively_calc_forces(const NodeOctree* node,
     //     CelestialBodies& bodies, int bodyIndex, double px, double py, double pz,
     //     double bodyMass, double &fx, double &fy, double &fz);
@@ -48,7 +49,6 @@ private:
     void iterative_calc_forces(CelestialBodies& bodies,
         int bodyIndex, double px, double py, double pz,
     double &ax, double &ay, double &az) const;
-    uint8_t octant_for_position(Vec3 position, Vec3& center);
 
     template<typename Callback>
     void recursive_query_region(NodeOctree* node, Callback&& on_pair,
@@ -73,8 +73,8 @@ private:
                 recursive_query_region(&node->children[i], on_pair, bodies, bodyIndex);
         }
         else {
-            for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
-                int otherIndex = node->element_octree.indexBodies[i];
+            for (uint32_t i = 0; i < node->element_octree.numBodies; i++) {
+                int otherIndex = static_cast<int>(orderedBodies[node->element_octree.firstBody + i]);
                 if (otherIndex != bodyIndex && bodyIndex < otherIndex)
                     on_pair(bodies, bodyIndex, otherIndex);
             }
@@ -107,6 +107,7 @@ inline void Octree::create_space_impl() {
     root->element_octree.size = this->size;
     root->element_octree.center = this->center;
     num_bodies = 0;
+    orderedBodies.clear();
 }
 
 
@@ -146,12 +147,6 @@ inline double Octree::get_theta_impl() const {
     return this->theta;
 }
 
-inline uint8_t Octree::octant_for_position(Vec3 position, Vec3& center) {
-    uint8_t index = 0;
-    if (position.get_x() >= center.get_x()) index |= 1;
-    if (position.get_y() >= center.get_y()) index |= 2;
-    if (position.get_z() >= center.get_z()) index |= 4;
-    return index;
-}
+
 
 #endif //SIMULADORGRAVITACIONAL_OCTREE_H

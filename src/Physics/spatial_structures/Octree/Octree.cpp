@@ -3,7 +3,11 @@
 //
 #include "Octree.h"
 
+#include <algorithm>
 #include <avxintrin.h>
+#include <numeric>
+
+#include "../../space_filling_curves/Morton.h"
 
 void Octree::recursive_refresh_nodes(NodeOctree* node) {
     if (!node) return;
@@ -16,65 +20,50 @@ void Octree::recursive_refresh_nodes(NodeOctree* node) {
     }
 }
 
-void Octree::iterative_insert(const CelestialBodies& bodies, int indexBody) {
-    NodeOctree* node = root;
-    int depth = 0;
-    while (true) {
-        if (!node->has_children()) {
-            if (static_cast<int>(node->element_octree.indexBodies.size()) < CAPACITY || depth >= MAX_DEPTH) {
-                double new_mass = node->element_octree.mass + bodies.get_mass(indexBody);
-                node->element_octree.centerOfMass =
-                    (node->element_octree.centerOfMass * node->element_octree.mass
-                    + bodies.get_position(indexBody) * bodies.get_mass(indexBody)) / new_mass;
-                node->element_octree.mass = new_mass;
-                if (bodies.get_radius(indexBody) > node->element_octree.maxRadius) {
-                    node->element_octree.maxRadius = bodies.get_radius(indexBody);
-                }
-                node->element_octree.indexBodies.push_back(indexBody);
-                ++this->num_bodies;
-                return;
-            }
-            else {
-                node->create_children();
-                std::vector<int> oldIndices = node->element_octree.indexBodies;
-                num_bodies -= static_cast<int>(oldIndices.size());
-                node->element_octree.indexBodies.clear();
-                node->element_octree.mass = 0;
-                node->element_octree.centerOfMass = Vec3(0, 0, 0);
-                node->element_octree.maxRadius = -1;
-                for (int oldIdx : oldIndices) {
-                    int octant = octant_for_position(
-                        bodies.get_position(oldIdx),
-                        node->element_octree.center);
-                    node->children[octant].element_octree.indexBodies.push_back(oldIdx);
-                    node->children[octant].element_octree.mass += bodies.get_mass(oldIdx);
-                    if (bodies.get_radius(oldIdx) > node->children[octant].element_octree.maxRadius) {
-                        node->children[octant].element_octree.maxRadius = bodies.get_radius(oldIdx);
-                    }
-                    num_bodies++;
-                }
-                for (int i = 0; i < 8; i++) {
-                    if (!node->children[i].element_octree.indexBodies.empty()) {
-                        node->children[i].element_octree.centerOfMass = Vec3(0, 0, 0);
-                        for (int idx : node->children[i].element_octree.indexBodies) {
-                            node->children[i].element_octree.centerOfMass =
-                                node->children[i].element_octree.centerOfMass
-                                + bodies.get_position(idx) * bodies.get_mass(idx);
-                        }
-                        node->children[i].element_octree.centerOfMass =
-                            node->children[i].element_octree.centerOfMass
-                            / node->children[i].element_octree.mass;
-                    }
-                }
-            }
-        }
+void Octree::build_node(NodeOctree* node, CelestialBodies& bodies, uint32_t lo, uint32_t hi, int depth) {
+    const uint32_t count = hi - lo;
+    node->element_octree.firstBody = lo;
+    node->element_octree.numBodies = count;
+    node->element_octree.mass = 0.0;
+    node->element_octree.centerOfMass = Vec3(0.0, 0.0, 0.0);
+    node->element_octree.maxRadius = 0.0;
 
-        int octant = octant_for_position(
-            bodies.get_position(indexBody),
-            node->element_octree.center);
-        node = &node->children[octant];
-        ++depth;
+    for (uint32_t i = lo; i < hi; ++i) {
+        const int bodyIndex = static_cast<int>(orderedBodies[i]);
+        const double bodyMass = bodies.get_mass(bodyIndex);
+        node->element_octree.mass += bodyMass;
+        node->element_octree.centerOfMass = node->element_octree.centerOfMass
+            + bodies.get_position(bodyIndex) * bodyMass;
+        const double bodyRadius = bodies.get_radius(bodyIndex);
+        if (bodyRadius > node->element_octree.maxRadius)
+            node->element_octree.maxRadius = bodyRadius;
     }
+    if (node->element_octree.mass > 0.0)
+        node->element_octree.centerOfMass = node->element_octree.centerOfMass / node->element_octree.mass;
+
+    if (count <= static_cast<uint32_t>(CAPACITY) || depth >= morton::kResolutionLevel)
+        return;
+
+    node->create_children();
+    const int shift = 3 * (morton::kResolutionLevel - depth - 1);
+    uint32_t k = lo;
+    while (k < hi) {
+        const int bodyIndex = static_cast<int>(orderedBodies[k]);
+        const uint32_t octant = static_cast<uint32_t>((bodies.get_code(bodyIndex) >> shift) & 7ULL);
+        uint32_t k2 = k + 1;
+        while (k2 < hi) {
+            const int nextIndex = static_cast<int>(orderedBodies[k2]);
+            const uint32_t nextOctant = static_cast<uint32_t>((bodies.get_code(nextIndex) >> shift) & 7ULL);
+            if (nextOctant != octant) break;
+            ++k2;
+        }
+        build_node(&node->children[octant], bodies, k, k2, depth + 1);
+        k = k2;
+    }
+
+    // Los hijos quedan construidos con su rango/agregados; los internos no usan numBodies.
+    node->element_octree.firstBody = 0;
+    node->element_octree.numBodies = 0;
 }
 
 void Octree::recursively_calc_forces(const NodeOctree* node,
@@ -120,8 +109,8 @@ void Octree::recursively_calc_forces(const NodeOctree* node,
         //si lo contiene entonces no se debe aproximar nada
     }
     if (!node->has_children()) {
-        for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
-            int otherIndex = node->element_octree.indexBodies[i];
+        for (uint32_t i = 0; i < node->element_octree.numBodies; i++) {
+            int otherIndex = static_cast<int>(orderedBodies[node->element_octree.firstBody + i]);
             if (otherIndex != bodyIndex) {
                 double dax = 0.0, day = 0.0, daz = 0.0;
                 // force_exerted_from_to(
@@ -193,8 +182,8 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
             //si lo contiene entonces no se debe aproximar nada
         }
         if (!node->has_children()) {
-            for (int i = 0; i < node->element_octree.indexBodies.size(); i++) {
-                int otherIndex = node->element_octree.indexBodies[i];
+            for (uint32_t i = 0; i < node->element_octree.numBodies; i++) {
+                int otherIndex = static_cast<int>(orderedBodies[node->element_octree.firstBody + i]);
                 if (otherIndex != bodyIndex) {
                     double dax = 0.0, day = 0.0, daz = 0.0;
                     // force_exerted_from_to(
@@ -272,8 +261,8 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //             //si lo contiene entonces no se debe aproximar nada
 //         }
 //         if (!node->has_children()) {
-//             //los ids sí están contiguos en la memoria del nodo pero los cuerpos
-//             //a los que les pertenece esos ids lamentablemente no, entonces...
+//             //los ids sí están contiguos en el orden Morton, pero los cuerpos
+//             //a los que les pertenece esos ids no están reordenados físicamente en el SoA...
 //             const double* baseMass = bodies.get_masses_data();
 //             const double* basePosX = bodies.get_posX_data();
 //             const double* basePosY = bodies.get_posY_data();
@@ -282,8 +271,8 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //             __m256d ays = _mm256_setzero_pd();
 //             __m256d azs = _mm256_setzero_pd();
 //             size_t i = 0;
-//             for (; i + 4 <= node->element_octree.indexBodies.size(); i+=4) {
-//                 __m128i othersIds = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&node->element_octree.indexBodies[i]));
+//             for (; i + 4 <= node->element_octree.numBodies; i+=4) {
+//                 __m128i othersIds = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&orderedBodies[node->element_octree.firstBody + i]));
 //                 //reemplazar la condicional con una comparación simultánea
 //                 __m128i cmp_eq = _mm_cmpeq_epi32(othersIds, _mm_set1_epi32(bodyIndex));
 //                 //invertir bits
@@ -315,8 +304,8 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 //             ax += hsum_double_avx(axs);
 //             ay += hsum_double_avx(ays);
 //             az += hsum_double_avx(azs);
-//             for (; i < node->element_octree.indexBodies.size(); ++i) {
-//                 int otherIndex = node->element_octree.indexBodies[i];
+//             for (; i < node->element_octree.numBodies; ++i) {
+//                 int otherIndex = static_cast<int>(orderedBodies[node->element_octree.firstBody + i]);
 //                 if (otherIndex == bodyIndex) continue;
 //                 double dax = 0.0, day = 0.0, daz = 0.0;
 //                 // force_exerted_from_to(
@@ -342,9 +331,18 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
 // }
 
 void Octree::insert_impl(CelestialBodies& bodies) {
-    for (int i = 0; i < bodies.size(); i++) {
-        iterative_insert(bodies, i);
-    }
+    num_bodies = static_cast<int>(bodies.size());
+    orderedBodies.resize(static_cast<size_t>(num_bodies));
+    std::iota(orderedBodies.begin(), orderedBodies.end(), 0);
+
+    // Códigos Morton derivados de las posiciones actuales; el SoA físico no se reordena.
+    morton::recompute_codes(bodies, size, center);
+    std::sort(orderedBodies.begin(), orderedBodies.end(),
+        [&bodies](uint32_t a, uint32_t b) {
+            return morton::less_by_morton(bodies, static_cast<int>(a), static_cast<int>(b));
+        });
+
+    build_node(root, bodies, 0, static_cast<uint32_t>(num_bodies), 0);
 }
 
 void Octree::calc_forces_impl(CelestialBodies& bodies) {

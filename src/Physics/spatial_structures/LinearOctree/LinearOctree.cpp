@@ -29,13 +29,7 @@ void LinearOctree::insert_impl(CelestialBodies &bodies) {
     for (int i = 0; i < numBodies; ++i)
         elements.push_back(LinearElement(i));
 
-    std::sort(elements.begin(), elements.end(),
-        [&bodies](const LinearElement& a, const LinearElement& b) {
-            const uint64_t codeA = bodies.get_code(a.get_body_index());
-            const uint64_t codeB = bodies.get_code(b.get_body_index());
-            if (codeA != codeB) return codeA < codeB;
-            return a.get_body_index() < b.get_body_index();
-        });
+    morton::sort_elements_by_morton(bodies, elements);
 
     //Mapa inverso: cuerpo -> posición en elements. Los rangos de hoja indexan
     //elements, no directamente el SoA.

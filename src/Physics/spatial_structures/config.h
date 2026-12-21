@@ -7,9 +7,7 @@
 //
 // Se puede sobrescribir desde CMake sin editar este archivo:
 //   cmake -DUSE_LINEAR_OCTREE=ON ...
-#ifndef USE_LINEAR_OCTREE
 #define USE_LINEAR_OCTREE 0
-#endif
 
 
 #endif //SIMULADORGRAVITACIONAL_SPATIAL_STRUCTURE_CONFIG_H
