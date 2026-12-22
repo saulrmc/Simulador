@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.0)
 project(SimuladorGravitacional)
 
 set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -O2 -march=native -g -fno-omit-frame-pointer")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -O2 -march=native -g -fno-omit-frame-pointer -flto")
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
     set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
@@ -45,8 +45,7 @@ add_executable(SimuladorGravitacional main.cpp
 
 set_source_files_properties(
     src/Physics/CalculationManager.cpp
-    src/Physics/spatial_structures/LinearOctree/LinearOctree.cpp
-    PROPERTIES COMPILE_OPTIONS "-mbmi2")
+    src/Physics/spatial_structures/LinearOctree/LinearOctree.cpp)
 find_package(OpenMP REQUIRED)
 target_link_libraries(SimuladorGravitacional OpenMP::OpenMP_CXX)
 target_include_directories(SimuladorGravitacional PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/Commons)

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -10,7 +10,7 @@ After adopting Morton codes as a shared spatial-locality mechanism, the simulato
 
 Two implementation strategies are possible. One keeps the physical `CelestialBodies` SoA layout stable during the step and reorders only lightweight metadata. The other physically reorders the SoA during rebuild so structure ranges map directly to contiguous body storage.
 
-Because both strategies have plausible but different performance trade-offs, the project needs a controlled comparison before selecting one.
+Because both strategies have plausible but different performance trade-offs, the project compared both before selecting one.
 
 ## Decision
 
@@ -19,31 +19,27 @@ Because both strategies have plausible but different performance trade-offs, the
 - Compare the following strategies:
   - `feat/morton-metadata-sort`: refresh Morton codes and reorder lightweight body-index metadata during rebuild; keep the physical SoA layout unchanged during the step.
   - `feat/morton-physical-sort`: refresh Morton codes and physically reorder the `CelestialBodies` SoA during rebuild so spatial-structure ranges refer to contiguous body data directly.
-- Select the strategy that provides the better measured total-step result without functional regressions. The selection should also consider the phase breakdown (`insert`, `mass`, `forces`, `total`, and `unaccounted`) to understand where the cost moves.
-- Record the selected branch and benchmark outcome when this decision is closed.
+- Select `feat/morton-physical-sort` as the reorder strategy.
 
 ## Rationale
 
-This comparison isolates a performance-sensitive layout decision while keeping the Morton key, spatial-structure semantics, benchmark format, and build variants fixed. It avoids committing to a memory-layout strategy based on intuition alone.
+The benchmark comparison did not show a relevant difference in total execution time between the two branches for either `Octree` or `LinearOctree`. The result was effectively a tie.
 
-The metadata strategy minimizes data movement but may leave body-data access indirect. The physical reorder strategy increases data movement but may improve locality and make contiguous loads simpler for future SIMD work.
+This outcome supports selecting physical SoA reordering. Physical reordering introduces an explicit computational and memory-movement cost during rebuild, but the total execution time did not increase. This indicates that the remaining phases benefited from the in-memory ordering of the SoA (contiguous body ranges and direct access to sorted body data). If that locality benefit had not existed, the additional reorder cost would have increased total execution time, or the phase-level differences between the two branches would have been negligible.
+
+The metadata-sort branch is not deleted, even for now, because the measured total result was practically tied. It remains available as a reference implementation until there is further evidence that justifies removing it.
 
 ## Consequences
 
 ### Positive Consequences
 
-- The final reorder strategy is based on measured simulator behavior.
-- Both spatial structures are evaluated under the same Morton-order contract.
-- The performance trade-off between data movement and data locality is made explicit.
+- The selected strategy is based on measured simulator behavior rather than intuition alone.
+- Spatial structures operate over physically Morton-ordered SoA ranges, with contiguous and direct access to body data.
+- The reorder cost is justified by the observed locality benefit in the remaining phases, given that total execution time remained effectively unchanged.
+- The implementation keeps a shared reorder path in `CalculationManager` and simplifies structure-side access by avoiding indirect body-index mapping.
 
 ### Negative Consequences
 
-- The project temporarily carries two implementation branches for the same pending decision.
-- Benchmark results can be sensitive to workload distribution, body count, and space mode, so the comparison must cover representative cases.
-- Until the comparison is closed, documentation and implementation details related to per-rebuild ordering remain provisional.
-
-## Alternatives Considered
-
-- Choose physical SoA reordering without measurement: rejected. It improves contiguity but adds memory movement across all SoA columns.
-- Choose metadata-only reordering without measurement: rejected. It avoids SoA movement but may preserve indirect access patterns in hot loops.
-- Reorder the SoA on every position update outside rebuild boundaries: rejected for now because it would add synchronization and movement cost without a clear measured benefit.
+- Each rebuild pays the cost of physically reordering SoA columns.
+- The benchmark evidence is a practical tie in total time, not a strong total-time win; the decision relies on phase trade-offs and implementation/locality benefits.
+- `feat/morton-metadata-sort` remains as an unmerged reference branch until further notice, so the alternative implementation still exists outside `master`.
