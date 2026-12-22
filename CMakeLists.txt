@@ -32,7 +32,6 @@ add_executable(SimuladorGravitacional main.cpp
         src/Creation/Creation.cpp
         src/Creation/Creation.h
         src/Physics/spatial_structures/LinearOctree/LinearOctree.h
-        src/Physics/spatial_structures/LinearOctree/LinearElement.h
         src/Physics/spatial_structures/SpatialStructure.h
         src/Physics/spatial_structures/geometry.h
         src/Physics/spatial_structures/geometry.cpp
@@ -46,6 +45,7 @@ add_executable(SimuladorGravitacional main.cpp
 set_source_files_properties(
     src/Physics/CalculationManager.cpp
     src/Physics/spatial_structures/LinearOctree/LinearOctree.cpp
+    src/Physics/spatial_structures/Octree/Octree.cpp
     PROPERTIES COMPILE_OPTIONS "-mbmi2")
 find_package(OpenMP REQUIRED)
 target_link_libraries(SimuladorGravitacional OpenMP::OpenMP_CXX)
@@ -84,7 +84,6 @@ add_executable(SimuladorBench
     src/Physics/spatial_structures/Octree/ElementOctree.h
     src/Physics/spatial_structures/LinearOctree/LinearOctree.cpp
     src/Physics/spatial_structures/LinearOctree/LinearOctree.h
-    src/Physics/spatial_structures/LinearOctree/LinearElement.h
 )
 target_link_libraries(SimuladorBench OpenMP::OpenMP_CXX)
 target_include_directories(SimuladorBench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/Commons)

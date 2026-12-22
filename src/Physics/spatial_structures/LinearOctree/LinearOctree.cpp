@@ -8,8 +8,6 @@ void LinearOctree::create_space_impl() {
     numBodies = 0;
     treeDepth = 0;
     leafOffset = 0;
-    elements.clear();
-    bodyToElement.clear();
     massCenters.clear();
     leafStart.clear();
     maxRadius.clear();
@@ -17,30 +15,8 @@ void LinearOctree::create_space_impl() {
 }
 
 void LinearOctree::insert_impl(CelestialBodies &bodies) {
+    // El SoA ya fue reordenado físicamente por Morton en CalculationManager.
     numBodies = bodies.size();
-    elements.clear();
-    elements.reserve(numBodies);
-    bodyToElement.assign(numBodies, 0);
-
-    //Los códigos Morton son una columna derivada del SoA: se refrescan desde
-    //las posiciones actuales antes de construir el árbol de este paso.
-    morton::recompute_codes(bodies, spatialSize, spatialCenter);
-
-    for (int i = 0; i < numBodies; ++i)
-        elements.push_back(LinearElement(i));
-
-    std::sort(elements.begin(), elements.end(),
-        [&bodies](const LinearElement& a, const LinearElement& b) {
-            const uint64_t codeA = bodies.get_code(a.get_body_index());
-            const uint64_t codeB = bodies.get_code(b.get_body_index());
-            if (codeA != codeB) return codeA < codeB;
-            return a.get_body_index() < b.get_body_index();
-        });
-
-    //Mapa inverso: cuerpo -> posición en elements. Los rangos de hoja indexan
-    //elements, no directamente el SoA.
-    for (int pos = 0; pos < numBodies; ++pos)
-        bodyToElement[elements[pos].get_body_index()] = static_cast<uint32_t>(pos);
 
     //las inserciones son por lote, por lo que la profundidad del árbol solo depende
     //de la cantidad de cuerpos actual
@@ -64,9 +40,8 @@ void LinearOctree::refresh_nodes_impl(CelestialBodies &bodies) {
 
     //sweep O(n): contar cuántos cuerpos caen en cada hoja
     const int shift = 3 * (morton::kResolutionLevel - treeDepth);
-    for (int pos = 0; pos < numBodies; ++pos) {
-        const int bodyIndex = elements[pos].get_body_index();
-        leafStart[bodies.get_code(bodyIndex) >> shift]++;
+    for (int i = 0; i < numBodies; ++i) {
+        leafStart[bodies.get_code(i) >> shift]++;
     }
     //prefijo acumulado: leafStart[l] = inicio del rango de cuerpos de la hoja l
     uint32_t running = 0;
@@ -77,15 +52,14 @@ void LinearOctree::refresh_nodes_impl(CelestialBodies &bodies) {
     }
     leafStart[numLeaves] = running;
 
-    //llenar las hojas con los rangos contiguos de elements
-    for (int pos = 0; pos < numBodies; ++pos) {
-        const int bodyIndex = elements[pos].get_body_index();
-        const uint32_t leafIdx = static_cast<uint32_t>(bodies.get_code(bodyIndex) >> shift);
+    //llenar las hojas con rangos contiguos del SoA
+    for (int i = 0; i < numBodies; ++i) {
+        const uint32_t leafIdx = static_cast<uint32_t>(bodies.get_code(i) >> shift);
         MassCenter& mc = massCenters[leafOffset + leafIdx];
-        const double m = bodies.get_mass(bodyIndex);
+        const double m = bodies.get_mass(i);
         mc.mass += m;
-        mc.centerOfMass = mc.centerOfMass + bodies.get_position(bodyIndex) * m;
-        const double r = bodies.get_radius(bodyIndex);
+        mc.centerOfMass = mc.centerOfMass + bodies.get_position(i) * m;
+        const double r = bodies.get_radius(i);
         if (r > maxRadius[leafOffset + leafIdx]) maxRadius[leafOffset + leafIdx] = r;
     }
     for (uint64_t l = 0; l < numLeaves; l++) {
@@ -134,11 +108,10 @@ void LinearOctree::build_virtual_tree(CelestialBodies &bodies,
             Vec3 c(0, 0, 0);
             double mr = 0;
             for (uint64_t j = it.start; j < it.start + it.count; j++) {
-                const int bodyIndex = elements[j].get_body_index();
-                double mi = bodies.get_mass(bodyIndex);
+                double mi = bodies.get_mass(static_cast<int>(j));
                 m += mi;
-                c = c + bodies.get_position(bodyIndex) * mi;
-                double ri = bodies.get_radius(bodyIndex);
+                c = c + bodies.get_position(static_cast<int>(j)) * mi;
+                double ri = bodies.get_radius(static_cast<int>(j));
                 if (ri > mr) mr = ri;
             }
             c = c / m;
@@ -153,7 +126,7 @@ void LinearOctree::build_virtual_tree(CelestialBodies &bodies,
             uint8_t mask = 0;
             const int shift = 3 * (morton::kResolutionLevel - it.depth - 1);
             auto octant_at = [&](uint64_t pos) {
-                return (bodies.get_code(elements[pos].get_body_index()) >> shift) & 7ULL;
+                return (bodies.get_code(static_cast<int>(pos)) >> shift) & 7ULL;
             };
             uint64_t end = it.start + it.count;
             uint64_t k = it.start;
@@ -207,20 +180,17 @@ void LinearOctree::calc_forces_impl(CelestialBodies &bodies) {
         const double py = bodies.get_posY(i);
         const double pz = bodies.get_posZ(i);
         double ax = 0.0, ay = 0.0, az = 0.0;
-        const uint64_t elementPos = bodyToElement.empty()
-            ? static_cast<uint64_t>(i)
-            : bodyToElement[i];
         // const double bodyMass = bodies.get_mass(i);
         // double fx = 0.0, fy = 0.0, fz = 0.0;
-        // calc_forces_impl_recursive(bodies, i, elementPos, px, py, pz, bodyMass, fx, fy, fz, 0, 0);
+        // calc_forces_impl_recursive(bodies, i, px, py, pz, bodyMass, fx, fy, fz, 0, 0);
         // bodies.set_acceleration(i, fx, fy, fz);
-        calc_forces_impl_recursive(bodies, i, elementPos, px, py, pz, ax, ay, az, 0, 0);
+        calc_forces_impl_recursive(bodies, i, px, py, pz, ax, ay, az, 0, 0);
         bodies.set_acceleration(i, ax, ay, az);
     }
 }
 
 void LinearOctree::calc_subgroup(CelestialBodies &bodies, int bodyIndex,
-    uint64_t elementPos, double px, double py, double pz,
+    double px, double py, double pz,
     double &ax, double &ay, double &az,
     uint64_t a, uint64_t b, int depth, double cellSize, double mass,
     double comX, double comY, double comZ,
@@ -228,17 +198,16 @@ void LinearOctree::calc_subgroup(CelestialBodies &bodies, int bodyIndex,
     if (a >= b) return;
     if (b - a <= (uint64_t)CAPACITY || depth >= morton::kResolutionLevel) {
         for (uint64_t k = a; k < b; k++) {
-            if (k == elementPos) continue;
-            const int otherIndex = elements[k].get_body_index();
+            if (static_cast<int>(k) == bodyIndex) continue;
             double dax = 0.0, day = 0.0, daz = 0.0;
             // force_exerted_from_to(
-            //     bodies.get_mass(otherIndex),
-            //     bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
+            //     bodies.get_mass(static_cast<int>(k)),
+            //     bodies.get_posX(static_cast<int>(k)), bodies.get_posY(static_cast<int>(k)), bodies.get_posZ(static_cast<int>(k)),
             //     bodyMass, px, py, pz,
             //     dfx, dfy, dfz);
             acc_exerted_from_to(
-                bodies.get_mass(otherIndex),
-                bodies.get_posX(otherIndex), bodies.get_posY(otherIndex), bodies.get_posZ(otherIndex),
+                bodies.get_mass(static_cast<int>(k)),
+                bodies.get_posX(static_cast<int>(k)), bodies.get_posY(static_cast<int>(k)), bodies.get_posZ(static_cast<int>(k)),
                 px, py, pz,
                 dax, day, daz);
             ax += dax;
@@ -253,7 +222,7 @@ void LinearOctree::calc_subgroup(CelestialBodies &bodies, int bodyIndex,
     const double d_2 = d_x * d_x + d_y * d_y + d_z * d_z;
     //el subgrupo que contiene al cuerpo consultado nunca se agrega como monopolo
     //(fuerza-bruta local); los demás se agregan si satisfacen el criterio θ
-    const bool containsBody = elementPos >= a && elementPos < b;
+    const bool containsBody = static_cast<uint64_t>(bodyIndex) >= a && static_cast<uint64_t>(bodyIndex) < b;
     if (!containsBody && d_2 != 0 && cellSize * cellSize < d_2 * theta * theta) {
         double dax = 0.0, day = 0.0, daz = 0.0;
         // force_exerted_from_to(
@@ -277,7 +246,7 @@ void LinearOctree::calc_subgroup(CelestialBodies &bodies, int bodyIndex,
         uint32_t childIdx = node.childIdx +
             (uint32_t)__builtin_popcount((unsigned)(node.childMask & ((uint8_t)(1u << c) - 1)));
         const VirtualNode& child = vnodes[childIdx];
-        calc_subgroup(bodies, bodyIndex, elementPos,
+        calc_subgroup(bodies, bodyIndex,
             px, py, pz, ax, ay, az,
             (uint64_t)child.start, (uint64_t)child.start + child.count, depth + 1,
             cellSize * 0.5, child.mass,
@@ -307,7 +276,7 @@ Vec3 LinearOctree::cell_center_of(int nodeIndex, int depth) const {
 }
 
 void LinearOctree::calc_forces_impl_recursive(CelestialBodies &bodies, int bodyIndex,
-    uint64_t elementPos, double px, double py, double pz,
+    double px, double py, double pz,
     double &ax, double &ay, double &az,
     int nodeIndex, int depth) {
     const MassCenter& mc = massCenters[nodeIndex];
@@ -343,14 +312,14 @@ void LinearOctree::calc_forces_impl_recursive(CelestialBodies &bodies, int bodyI
         //precomputado (profundidad adaptativa a la densidad local)
         uint64_t leafIdx = nodeIndex - leafOffset;
         const std::vector<VirtualNode>& vnodes = leafVirtual[(size_t)leafIdx];
-        calc_subgroup(bodies, bodyIndex, elementPos,
+        calc_subgroup(bodies, bodyIndex,
             px, py, pz, ax, ay, az,
             leafStart[leafIdx], leafStart[leafIdx + 1], depth, (double)nodeSize,
             mc.mass, comX, comY, comZ, vnodes, 0);
     }
     else {
         for (int c = 0; c < 8; c++)
-            calc_forces_impl_recursive(bodies, bodyIndex, elementPos, px, py, pz, ax, ay, az,
+            calc_forces_impl_recursive(bodies, bodyIndex, px, py, pz, ax, ay, az,
                 8 * nodeIndex + 1 + c, depth + 1);
     }
 }

@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "LinearElement.h"
 #include "../../space_filling_curves/Morton.h"
 #include "../SpatialStructure.h"
 #include "../geometry.h"
@@ -49,7 +48,7 @@ private:
     //     double &fx, double &fy, double &fz,
     //     int nodeIndex, int depth);
     void calc_forces_impl_recursive(CelestialBodies& bodies, int bodyIndex,
-        uint64_t elementPos, double px, double py, double pz,
+        double px, double py, double pz,
         double &ax, double &ay, double &az,
         int nodeIndex, int depth);
     // void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
@@ -59,7 +58,7 @@ private:
     //     double comX, double comY, double comZ,
     //     const std::vector<VirtualNode>& vnodes, uint32_t vnode);
     void calc_subgroup(CelestialBodies& bodies, int bodyIndex,
-        uint64_t elementPos, double px, double py, double pz,
+        double px, double py, double pz,
         double &ax, double &ay, double &az,
         uint64_t a, uint64_t b, int depth, double cellSize, double mass,
         double comX, double comY, double comZ,
@@ -80,7 +79,7 @@ private:
 
     template<typename Callback>
     void query_region_impl(Callback&& on_pair, CelestialBodies& bodies, int bodyIndex) {
-        if (numBodies <= 0 || elements.empty() || massCenters.empty() || maxRadius.empty()) return;
+        if (numBodies <= 0 || massCenters.empty() || maxRadius.empty()) return;
         recursive_query_region(0, 0, std::forward<Callback>(on_pair), bodies, bodyIndex);
     }
 
@@ -117,7 +116,7 @@ private:
             }
             uint64_t a = leafStart[leafIdx], b = leafStart[leafIdx + 1];
             for (uint64_t k = a; k < b; k++) {
-                int otherIndex = elements[k].get_body_index();
+                int otherIndex = static_cast<int>(k);
                 if (otherIndex != bodyIndex && bodyIndex < otherIndex)
                     on_pair(bodies, bodyIndex, otherIndex);
             }
@@ -146,7 +145,7 @@ private:
             //la esfera del consultado (el radio real de cada candidato es mucho
             //más chico que la celda degenerada)
             for (uint64_t k = n.start; k < n.start + n.count; k++) {
-                int otherIndex = elements[k].get_body_index();
+                int otherIndex = static_cast<int>(k);
                 if (otherIndex == bodyIndex || bodyIndex > otherIndex) continue;
                 const double ox = bodies.get_posX(otherIndex);
                 const double oy = bodies.get_posY(otherIndex);
@@ -173,8 +172,6 @@ private:
         }
     }
 
-    std::vector<LinearElement> elements;
-    std::vector<uint32_t> bodyToElement;
     std::vector<MassCenter> massCenters;
     std::vector<uint32_t> leafStart;
     std::vector<double> maxRadius;

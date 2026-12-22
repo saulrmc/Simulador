@@ -48,6 +48,8 @@ class CalculationManager {
     }
 
 private:
+    void reorder_bodies(CelestialBodies &bodies);
+
     SpatialOctree *root;
     unsigned int numStep;
     bool fixedSpace = false;

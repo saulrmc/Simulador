@@ -6,7 +6,8 @@
 #define SIMULADORGRAVITACIONAL_ELEMENTOCTREE_H
 
 #include "Vec3.h"
-#include <vector>
+#include <cstdint>
+
 class ElementOctree {
 public:
     ElementOctree();
@@ -36,8 +37,9 @@ public:
     Vec3 center;
     double size;     // Tamaño de un lado del cubo
 
-    // Índices de cuerpos contenidos en este nodo si es un nodo externo (sin hijos)
-    std::vector<int> indexBodies{};
+    // Rango contiguo en el SoA (ya ordenado físicamente por Morton).
+    uint32_t firstBody = 0;
+    uint32_t numBodies = 0;
 };
 
 inline ElementOctree::ElementOctree() {
@@ -49,10 +51,7 @@ inline ElementOctree::ElementOctree() {
     //body=nullptr;
 }
 
-inline ElementOctree::~ElementOctree() {
-    //esta clase no "propietaria" de los cuerpos
-    indexBodies.clear();
-}
+inline ElementOctree::~ElementOctree() = default;
 
 inline Vec3 ElementOctree::get_center() const {
     return this->center;

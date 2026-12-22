@@ -51,6 +51,10 @@ void CalculationManager::update_tree(CelestialBodies &bodies) {
     root_space(bodies);
     bboxTime = std::chrono::duration<double, std::micro>(clock::now() - phaseStart).count();
 
+    // Orden físico del SoA por Morton para que las estructuras trabajen sobre
+    // rangos contiguos.
+    reorder_bodies(bodies);
+
     std::chrono::duration<double, std::micro> total_time_0(0);
     auto start = std::chrono::steady_clock::now();
     create_structure();
@@ -184,12 +188,18 @@ void CalculationManager::set_fixed_space(double size, const Vec3 &center) {
     root->set_center(fixedSpaceCenter);
 }
 
+void CalculationManager::reorder_bodies(CelestialBodies &bodies) {
+    // Reordena físicamente el SoA por código Morton para que los rangos de
+    // cada estructura sean contiguos en memoria.
+    if (!root || bodies.size() == 0) return;
+    morton::sort_bodies_by_morton(bodies, root->get_size(), root->get_center());
+}
+
 void CalculationManager::prepare_initial_layout(CelestialBodies &bodies) {
-    // Establece la geometría del espacio (bbox en ACCURATE, fija en los otros
-    // modos) y ordena el SoA una sola vez, antes de cualquier medición.
+    // Establece la geometría del espacio y ordena el SoA una sola vez, antes
+    // de cualquier medición.
     root_space(bodies);
-    if (root && bodies.size() > 0)
-        morton::sort_bodies_by_morton(bodies, root->get_size(), root->get_center());
+    reorder_bodies(bodies);
 }
 
 void CalculationManager::root_space(CelestialBodies  &bodies) {
