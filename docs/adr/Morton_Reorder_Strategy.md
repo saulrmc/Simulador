@@ -15,7 +15,7 @@ Because both strategies have plausible but different performance trade-offs, the
 ## Decision
 
 - Evaluate two Morton reorder strategies in separate branches created from the same baseline.
-- Keep the comparison controlled by using the same benchmark entry point (`bench/run_bench.sh`), the same workload parameters and seeds, and both build variants (`USE_LINEAR_OCTREE=OFF` and `USE_LINEAR_OCTREE=ON`).
+- Keep the comparison controlled by using the same benchmark entry point, the same workload parameters and seeds, and both build variants (`USE_LINEAR_OCTREE=OFF` and `USE_LINEAR_OCTREE=ON`).
 - Compare the following strategies:
   - `feat/morton-metadata-sort`: refresh Morton codes and reorder lightweight body-index metadata during rebuild; keep the physical SoA layout unchanged during the step.
   - `feat/morton-physical-sort`: refresh Morton codes and physically reorder the `CelestialBodies` SoA during rebuild so spatial-structure ranges refer to contiguous body data directly.
