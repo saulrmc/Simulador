@@ -2,7 +2,9 @@
 #ifndef SIMULADORGRAVITACIONAL_OCTREE_H
 #define SIMULADORGRAVITACIONAL_OCTREE_H
 #include <cstdint>
-
+#include <avxintrin.h>
+#include <cmath>
+#include <vector>
 #include "NodeOctree.h"
 #include "../SpatialStructure.h"
 #include "../geometry.h"
@@ -47,6 +49,8 @@ private:
     void iterative_calc_forces(CelestialBodies& bodies,
         int bodyIndex, double px, double py, double pz,
     double &ax, double &ay, double &az) const;
+    void calc_forces_impl_grouped(CelestialBodies& bodies,
+        uint64_t gStart, int gCount, bool useAVX) const;
 
     template<typename Callback>
     void recursive_query_region(NodeOctree* node, Callback&& on_pair,
