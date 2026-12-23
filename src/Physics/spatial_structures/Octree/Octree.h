@@ -2,7 +2,7 @@
 #ifndef SIMULADORGRAVITACIONAL_OCTREE_H
 #define SIMULADORGRAVITACIONAL_OCTREE_H
 #include <cstdint>
-#include <avxintrin.h>
+#include <immintrin.h>
 #include <cmath>
 #include <vector>
 #include "NodeOctree.h"
