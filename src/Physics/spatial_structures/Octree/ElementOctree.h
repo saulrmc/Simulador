@@ -2,8 +2,8 @@
 // Created by Saúl on 8/01/2026.
 //
 
-#ifndef SIMULADORGRAVITACIONAL_ELEMENTOCTREE_H
-#define SIMULADORGRAVITACIONAL_ELEMENTOCTREE_H
+#ifndef GRAVITYSIM_ELEMENTOCTREE_H
+#define GRAVITYSIM_ELEMENTOCTREE_H
 
 #include "Vec3.h"
 #include <cstdint>
@@ -93,4 +93,4 @@ inline double ElementOctree::get_max_radius() const {
 inline void ElementOctree::set_max_radius(const double max_radius) {
     maxRadius = max_radius;
 }
-#endif //SIMULADORGRAVITACIONAL_ELEMENTOCTREE_H
+#endif //GRAVITYSIM_ELEMENTOCTREE_H

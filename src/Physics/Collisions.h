@@ -3,8 +3,8 @@
 //
 
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_COLLISIONS_H
-#define SIMULADORGRAVITACIONAL_COLLISIONS_H
+#ifndef GRAVITYSIM_COLLISIONS_H
+#define GRAVITYSIM_COLLISIONS_H
 #include "spatial_structures/config.h"
 #include "PhysicsUtils.h"
 
@@ -66,4 +66,4 @@ double mass_largest_remnant_supcat(double specificImpEnergySC, double disruption
     double totalMass);
 void compute_remnant_properties_and_velocities(CelestialBodies &bodies,
     int largestBodyIndex, int smallestBodyIndex, double mLR, int N1, int N2);
-#endif //SIMULADORGRAVITACIONAL_COLLISIONS_H
+#endif //GRAVITYSIM_COLLISIONS_H

@@ -2,8 +2,8 @@
 // Created by Saúl on 15/02/2026.
 //
 
-#ifndef SIMULADORGRAVITACIONAL_CREATION_H
-#define SIMULADORGRAVITACIONAL_CREATION_H
+#ifndef GRAVITYSIM_CREATION_H
+#define GRAVITYSIM_CREATION_H
 #include <vector>
 #include "../Commons/CelestialBodies.h"
 
@@ -14,4 +14,4 @@ void update_body(CelestialBodies &bodies, const std::string &currentName,
     const std::string &newName, const Vec3& newPosition, const Vec3& newVelocity,
     const double newMass, const double newRadius);
 
-#endif //SIMULADORGRAVITACIONAL_CREATION_H
+#endif //GRAVITYSIM_CREATION_H

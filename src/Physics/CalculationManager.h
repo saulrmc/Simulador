@@ -2,8 +2,8 @@
 // Created by Saúl on 21/12/2025.
 //
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_GESTORCALCULOS_H
-#define SIMULADORGRAVITACIONAL_GESTORCALCULOS_H
+#ifndef GRAVITYSIM_GESTORCALCULOS_H
+#define GRAVITYSIM_GESTORCALCULOS_H
 #include <string>
 #include <vector>
 #include "PhysicsUtils.h"
@@ -58,4 +58,4 @@ private:
 };
 
 
-#endif //SIMULADORGRAVITACIONAL_GESTORCALCULOS_H
+#endif //GRAVITYSIM_GESTORCALCULOS_H

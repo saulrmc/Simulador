@@ -2,8 +2,8 @@
 // Created by Saúl on 6/01/2026.
 //
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_VEC3_H
-#define SIMULADORGRAVITACIONAL_VEC3_H
+#ifndef GRAVITYSIM_VEC3_H
+#define GRAVITYSIM_VEC3_H
 #include <cmath>
 
 class Vec3 {
@@ -124,4 +124,4 @@ inline Vec3 operator/(double scalar, const Vec3 &v) {
 }
 
 
-#endif //SIMULADORGRAVITACIONAL_VEC3_H
+#endif //GRAVITYSIM_VEC3_H

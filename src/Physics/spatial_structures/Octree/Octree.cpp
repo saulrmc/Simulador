@@ -3,9 +3,6 @@
 //
 #include "Octree.h"
 
-
-#include "../../space_filling_curves/Morton.h"
-
 void Octree::recursive_refresh_nodes(NodeOctree* node) {
     if (!node) return;
     if (node->has_children()) {

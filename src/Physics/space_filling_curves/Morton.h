@@ -1,6 +1,6 @@
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_MORTON_H
-#define SIMULADORGRAVITACIONAL_MORTON_H
+#ifndef GRAVITYSIM_MORTON_H
+#define GRAVITYSIM_MORTON_H
 
 #include <algorithm>
 #include <cstdint>

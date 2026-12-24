@@ -3,8 +3,8 @@
 //
 
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_GEOMETRY_H
-#define SIMULADORGRAVITACIONAL_GEOMETRY_H
+#ifndef GRAVITYSIM_GEOMETRY_H
+#define GRAVITYSIM_GEOMETRY_H
 #include "Vec3.h"
 
 class CelestialBodies;
@@ -20,4 +20,4 @@ bool overlap_body(double c1x, double c1y, double c1z, double c2x, double c2y, do
     double radius1, double radius2);
 bool overlap_body(const Vec3& center1, const Vec3& center2, double radius1, double radius2);
 
-#endif //SIMULADORGRAVITACIONAL_GEOMETRY_H
+#endif //GRAVITYSIM_GEOMETRY_H

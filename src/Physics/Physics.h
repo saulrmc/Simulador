@@ -2,8 +2,8 @@
 // Created by Saúl on 24/01/2026.
 //
 
-#ifndef SIMULADORGRAVITACIONAL_PHYSICS_H
-#define SIMULADORGRAVITACIONAL_PHYSICS_H
+#ifndef GRAVITYSIM_PHYSICS_H
+#define GRAVITYSIM_PHYSICS_H
 #include <immintrin.h>
 #include "Vec3.h"
 #include "PhysicsUtils.h"
@@ -82,4 +82,4 @@ void next_position_for_delta_time(const double deltaTime,
 
 Vec3 next_position_for_delta_time(const double deltaTime, const Vec3& velocity, const Vec3& current_x);
 
-#endif //SIMULADORGRAVITACIONAL_PHYSICS_H
+#endif //GRAVITYSIM_PHYSICS_H

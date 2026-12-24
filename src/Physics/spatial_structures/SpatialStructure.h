@@ -3,8 +3,8 @@
 //
 
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_SPATIALSTRUCTURE_H
-#define SIMULADORGRAVITACIONAL_SPATIALSTRUCTURE_H
+#ifndef GRAVITYSIM_SPATIALSTRUCTURE_H
+#define GRAVITYSIM_SPATIALSTRUCTURE_H
 #include <string>
 #include "Vec3.h"
 #include "CelestialBodies.h"
@@ -37,4 +37,4 @@ protected:
     std::string name;
 };
 
-#endif //SIMULADORGRAVITACIONAL_SPATIALSTRUCTURE_H
+#endif //GRAVITYSIM_SPATIALSTRUCTURE_H

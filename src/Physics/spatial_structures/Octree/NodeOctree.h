@@ -2,8 +2,8 @@
 // Created by Saúl on 8/01/2026.
 //
 
-#ifndef SIMULADORGRAVITACIONAL_NODEOCTREE_H
-#define SIMULADORGRAVITACIONAL_NODEOCTREE_H
+#ifndef GRAVITYSIM_NODEOCTREE_H
+#define GRAVITYSIM_NODEOCTREE_H
 #include "ElementOctree.h"
 class NodeOctree {
 public:
@@ -14,7 +14,7 @@ public:
     void calc_max_radius();
     const NodeOctree* n_child(int index) const;
     friend class Octree;
-    //exclusivo de este problema (osea del simulador)
+    // Specific to this problem (i.e. the simulator).
     Vec3 get_node_center() const;
     double get_node_size() const;
     // double get_frontier_x_min() const;
@@ -105,4 +105,4 @@ inline double NodeOctree::get_node_size() const {
 //     //maxZ
 //     frontierValue[5] = this->element_octree.centerZ + half_size;
 // }
-#endif //SIMULADORGRAVITACIONAL_NODEOCTREE_H
+#endif //GRAVITYSIM_NODEOCTREE_H

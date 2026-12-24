@@ -2,8 +2,8 @@
 // Created by Saúl on 4/01/2026.
 //
 
-#ifndef SIMULADORGRAVITACIONAL_INTERFACE_H
-#define SIMULADORGRAVITACIONAL_INTERFACE_H
+#ifndef GRAVITYSIM_INTERFACE_H
+#define GRAVITYSIM_INTERFACE_H
 #include <iostream>
 
 class Interface {
@@ -16,4 +16,4 @@ class Interface {
 };
 
 
-#endif //SIMULADORGRAVITACIONAL_INTERFACE_H
+#endif //GRAVITYSIM_INTERFACE_H

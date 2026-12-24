@@ -2,8 +2,8 @@
 // Created by Saúl on 21/12/2025.
 //
 
-#ifndef SIMULADORGRAVITACIONAL_PHYSICSUNITS_H
-#define SIMULADORGRAVITACIONAL_PHYSICSUNITS_H
+#ifndef GRAVITYSIM_PHYSICSUNITS_H
+#define GRAVITYSIM_PHYSICSUNITS_H
 #include <cmath>
 namespace units {
     //sistema de unidades
@@ -18,4 +18,4 @@ namespace units {
 }
 
 
-#endif //SIMULADORGRAVITACIONAL_PHYSICSUNITS_H
+#endif //GRAVITYSIM_PHYSICSUNITS_H

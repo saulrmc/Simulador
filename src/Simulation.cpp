@@ -64,17 +64,17 @@ double to_microseconds(std::chrono::steady_clock::duration d) {
 
 void print_usage(const char* program) {
     std::cerr
-        << "Uso: " << program << " [opciones]\n"
-        << "  --bodies N      cantidad de cuerpos generados (default 100000)\n"
-        << "  --steps S       pasos totales a ejecutar (default 100)\n"
-        << "  --warmup W      pasos iniciales descartados de la medicion (default 5)\n"
-        << "  --seed K        semilla del generador de cuerpos (default 1000)\n"
-        << "  --run-id R      identificador de la corrida, solo para etiquetar (default 0)\n"
+        << "Usage: " << program << " [options]\n"
+        << "  --bodies N        number of generated bodies (default 100000)\n"
+        << "  --steps S         total steps to run (default 100)\n"
+        << "  --warmup W        initial steps excluded from measurement (default 5)\n"
+        << "  --seed K          body generator seed (default 1000)\n"
+        << "  --run-id R        run identifier, used for labeling only (default 0)\n"
         << "  --distribution D  cusp | uniform | disk (default cusp)\n"
-        << "  --spaceSize M   SMALL | MEDIUM | BIG | ACCURATE (default ACCURATE)\n"
-        << "  --quiet         no imprime el resumen por stderr\n"
-        << "  --help          muestra esta ayuda\n"
-        << "\nEl valor de theta no se configura: lo decide la estructura segun N.\n";
+        << "  --spaceSize M     SMALL | MEDIUM | BIG | ACCURATE (default ACCURATE)\n"
+        << "  --quiet           suppress summary on stderr\n"
+        << "  --help            show this help\n"
+        << "\nTheta is not configurable: the structure selects it based on N.\n";
 }
 
 [[noreturn]] void fail(const std::string& message) {
@@ -95,7 +95,7 @@ DistributionType parse_distribution(std::string_view value) {
     if (value == "cusp")    return DistributionType::Cusp;
     if (value == "uniform") return DistributionType::Uniform;
     if (value == "disk")    return DistributionType::Disk;
-    fail("--distribution debe ser cusp, uniform o disk");
+    fail("--distribution must be cusp, uniform, or disk");
 }
 
 SpaceSizeMode parse_space_size(std::string_view value) {
@@ -103,7 +103,7 @@ SpaceSizeMode parse_space_size(std::string_view value) {
     if (value == "medium" || value == "MEDIUM")     return SpaceSizeMode::Medium;
     if (value == "big" || value == "BIG")           return SpaceSizeMode::Big;
     if (value == "accurate" || value == "ACCURATE") return SpaceSizeMode::Accurate;
-    fail("--spaceSize debe ser SMALL, MEDIUM, BIG o ACCURATE");
+    fail("--spaceSize must be SMALL, MEDIUM, BIG, or ACCURATE");
 }
 
 BenchOptions parse_args(int argc, char** argv) {
@@ -112,7 +112,7 @@ BenchOptions parse_args(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
         auto value = [&](const char* name) -> const char* {
-            if (i + 1 >= argc) fail(std::string("falta el valor de ") + name);
+            if (i + 1 >= argc) fail(std::string("missing value for ") + name);
             return argv[++i];
         };
 
@@ -125,13 +125,13 @@ BenchOptions parse_args(int argc, char** argv) {
         else if (arg == "--spaceSize") opt.spaceSizeMode = parse_space_size(value("--spaceSize"));
         else if (arg == "--quiet")    opt.quiet  = true;
         else if (arg == "--help" || arg == "-h") { print_usage(argv[0]); std::exit(0); }
-        else fail(std::string("argumento desconocido: ") + std::string(arg));
+        else fail(std::string("unknown argument: ") + std::string(arg));
     }
 
-    if (opt.bodies <= 0) fail("--bodies debe ser mayor que 0");
-    if (opt.steps <= 0)  fail("--steps debe ser mayor que 0");
+    if (opt.bodies <= 0) fail("--bodies must be greater than 0");
+    if (opt.steps <= 0)  fail("--steps must be greater than 0");
     if (opt.warmup < 0 || opt.warmup >= opt.steps)
-        fail("--warmup debe estar en [0, steps)");
+        fail("--warmup must be in [0, steps)");
 
     return opt;
 }
@@ -191,14 +191,14 @@ void print_summary(const std::string& structure, const BenchOptions& opt,
     std::cerr << std::fixed << std::setprecision(3);
     std::cerr
         << "\n======== " << structure << " ========\n"
-        << "cuerpos:        " << nInitial << " -> " << nFinal
-        << "   (eliminados: " << (nInitial - nFinal) << ")\n"
+        << "bodies:         " << nInitial << " -> " << nFinal
+        << "   (deleted: " << (nInitial - nFinal) << ")\n"
         << "theta:          " << thetaInitial;
-    if (thetaFinal != thetaInitial) std::cerr << " -> " << thetaFinal << "  (CAMBIO!)";
+    if (thetaFinal != thetaInitial) std::cerr << " -> " << thetaFinal << "  (CHANGED!)";
     std::cerr << "\n"
         << "CAPACITY:       " << CAPACITY << "\n"
-        << "pasos medidos:  " << measured << "  (warm-up descartado: " << opt.warmup << ")\n\n"
-        << std::left << std::setw(16) << "fase" << std::right << std::setw(14) << "media (us)" << '\n'
+        << "measured steps: " << measured << "  (warm-up discarded: " << opt.warmup << ")\n\n"
+        << std::left << std::setw(16) << "phase" << std::right << std::setw(14) << "mean (us)" << '\n'
         << std::string(30, '-') << '\n';
 
     auto row = [](const char* name, double value) {
@@ -221,16 +221,16 @@ void print_summary(const std::string& structure, const BenchOptions& opt,
 }
 
 // ---------------------------------------------------------------------------
-// Generacion de las distribuciones de prueba.
+// Test distribution generation.
 //
-// La masa y el radio usan un flujo de RNG distinto al de posiciones. Asi, para
-// una misma seed, las masas son identicas en cusp/uniform/disk y la unica
-// diferencia entre escenarios es la distribucion espacial.
+// Mass and radius use a separate RNG stream from positions. This way, for the
+// same seed, masses are identical across cusp/uniform/disk and the only
+// difference between scenarios is the spatial distribution.
 // ---------------------------------------------------------------------------
 
 constexpr double SOLAR_MASS    = 333000.0;   // masa solar en masas terrestres
 constexpr double CENTER_MASS   = SOLAR_MASS; // 1 masa solar
-constexpr double CENTER_RADIUS = 1.80983;    // radio solar en unidades del simulador
+constexpr double CENTER_RADIUS = 1.80983;    // solar radius in simulator units
 constexpr double RADIUS_MIN    = 5.0;
 
 constexpr double MASS_MIN = 0.0123;          // masa lunar
@@ -309,7 +309,7 @@ void create_center(CelestialBodies& bodies) {
                 Vec3(0.0, 0.0, 0.0), 10*CENTER_MASS, 1.5*CENTER_RADIUS);
 }
 
-// Cascara esferica: densidad ~ 1/r^2, r uniforme en [RADIUS_MIN, radiusMax].
+// Spherical shell: density ~ 1/r^2, r uniform in [RADIUS_MIN, radiusMax].
 void create_cusp(CelestialBodies& bodies, int N, uint64_t seed, double radiusMax) {
     std::mt19937_64 rng_mass(seed ^ 0x9E3779B97F4A7C15ULL);
     std::mt19937_64 rng_pos (seed ^ 0xD1B54A32D192ED03ULL);
@@ -330,7 +330,7 @@ void create_cusp(CelestialBodies& bodies, int N, uint64_t seed, double radiusMax
     }
 }
 
-// Esfera uniforme en volumen: densidad constante.
+// Uniform volume sphere: constant density.
 void create_uniform(CelestialBodies& bodies, int N, uint64_t seed, double radiusMax) {
     std::mt19937_64 rng_mass(seed ^ 0x9E3779B97F4A7C15ULL);
     std::mt19937_64 rng_pos (seed ^ 0xD1B54A32D192ED03ULL);
@@ -354,8 +354,8 @@ void create_uniform(CelestialBodies& bodies, int N, uint64_t seed, double radius
     }
 }
 
-// Disco delgado con perfil radial tipo Mestel (Sigma ~ 1/r) y dos brazos
-// espirales suaves. La velocidad es circular en el plano xy.
+// Thin disk with a Mestel-like radial profile (Sigma ~ 1/r) and two soft
+// spiral arms. Velocity is circular in the xy plane.
 void create_disk(CelestialBodies& bodies, int N, uint64_t seed, double radiusMax) {
     std::mt19937_64 rng_mass(seed ^ 0x9E3779B97F4A7C15ULL);
     std::mt19937_64 rng_pos (seed ^ 0xD1B54A32D192ED03ULL);
@@ -369,7 +369,7 @@ void create_disk(CelestialBodies& bodies, int N, uint64_t seed, double radiusMax
 
         const double r = RADIUS_MIN + (radiusMax - RADIUS_MIN) * uniform(rng_pos);
 
-        // Brazos espirales: pequena modulacion sobre un azimut uniforme.
+        // Spiral arms: small modulation over a uniform azimuth.
         const double phi = 2.0 * std::numbers::pi * uniform(rng_pos)
                          + 0.35 * std::sin(2.0 * std::log(r / RADIUS_MIN));
 
@@ -400,30 +400,30 @@ double space_size_for_mode(SpaceSizeMode mode) {
 int Simulation::run_simulation(int argc, char** argv) {
     const BenchOptions opt = parse_args(argc, argv);
 
-    // La region de creacion se acota a una magnitud de potencia de 2 menor
-    // que el espacio (extensión de creacion = espacio/2, radio max = espacio/4).
-    // En modo ACCURATE se conserva el radio de creacion usado previamente y el
-    // espacio se calcula por bounding box.
+    // The creation region is bounded to one power-of-two magnitude below the
+    // space size (creation extent = space/2, max radius = space/4).
+    // In ACCURATE mode the previous creation radius is preserved and the
+    // space is computed from the bounding box.
     constexpr double ACCURATE_CREATION_RADIUS = 1024.0;
     const double creationBound = (opt.spaceSizeMode == SpaceSizeMode::Accurate)
         ? ACCURATE_CREATION_RADIUS
         : space_size_for_mode(opt.spaceSizeMode) / 4.0;
 
-    // Generacion de cuerpos: fuera de toda medicion.
+    // Body generation: outside any measurement.
     create_many_bodies(bodies, opt.bodies, opt.seed, opt.distribution, creationBound);
 
     const int nInitial = static_cast<int>(bodies.size());
-    if (nInitial <= 0) fail("no se generaron cuerpos");
+    if (nInitial <= 0) fail("no bodies were generated");
 
     if (opt.spaceSizeMode != SpaceSizeMode::Accurate) {
         calcManager.set_fixed_space(space_size_for_mode(opt.spaceSizeMode), Vec3(0.0, 0.0, 0.0));
     }
 
-    // Orden Morton inicial del SoA: fuera de la medición y antes de construir
-    // el árbol/calcular las primeras aceleraciones.
+    // Initial Morton ordering of the SoA: outside measurement and before
+    // building the tree/computing initial accelerations.
     calcManager.prepare_initial_layout(bodies);
 
-    // Estado inicial consistente: arbol construido y fuerzas calculadas.
+    // Consistent initial state: tree built and forces computed.
     calcManager.update_tree_n_forces(bodies);
     const double thetaInitial = calcManager.get_theta();
 
@@ -436,7 +436,7 @@ int Simulation::run_simulation(int argc, char** argv) {
         calcManager.step(bodies);
         const auto t1 = std::chrono::steady_clock::now();
 
-        if (step < opt.warmup) continue;   // arranque en frio: no se mide
+        if (step < opt.warmup) continue;   // cold start: not measured
 
         StepSample s;
         s.total  = to_microseconds(t1 - t0);
@@ -459,8 +459,8 @@ int Simulation::run_simulation(int argc, char** argv) {
     const std::string& structure = calcManager.get_structure_name();
     const PhaseMean mean = mean_of(samples);
 
-    // Toda la salida de maquina va por stdout, y se emite despues del bucle
-    // de medicion para no introducir E/S en la ventana cronometrada.
+    // All machine-readable output goes to stdout after the measured loop so
+    // console I/O does not land inside the timed window.
     std::cout << std::fixed << std::setprecision(4);
 
     std::cout << "META," << opt.runId << ',' << structure << ','
@@ -498,8 +498,8 @@ int Simulation::run_simulation(int argc, char** argv) {
 
 void create_many_bodies(CelestialBodies& bodies, int N, uint64_t seed,
                         DistributionType distribution, double creationBound) {
-    // Las distribuciones crean el cuerpo central mas N cuerpos. Reservar una
-    // sola vez evita realocar los 13 arreglos SoA durante la generacion.
+    // Distributions create the central body plus N bodies. Reserve once to
+    // avoid reallocating the 13 SoA arrays during generation.
     bodies.reserve(static_cast<size_t>(bodies.size()) + static_cast<size_t>(N) + 1);
 
     switch (distribution) {
@@ -517,9 +517,8 @@ void create_many_bodies(CelestialBodies& bodies, int N, uint64_t seed,
 
 #if 0
 // ============================================================================
-// Escenarios manuales que se usaban antes del harness. Se dejan aqui para no
-// perderlos; descomentar el bloque entero (o copiar el caso que interese) si
-// hace falta volver a probar algo a mano.
+// Manual scenarios used before the harness. Kept here for reference;
+// uncomment the whole block (or copy the case you need) to test by hand.
 //
 // create_body(bodies, "M1", Vec3(-0.034/2 + 0.0123, 0, 0), Vec3(0, 0, 0), 1, 0.0165);
 // create_body(bodies, "M2", Vec3(0, 0.0165*2, 0), Vec3(0, 0, 0), 0.0123, 0.00452);
@@ -533,7 +532,7 @@ void create_many_bodies(CelestialBodies& bodies, int N, uint64_t seed,
 // double v_circular  = sqrt(units::G * (1.0 + 0.0123) / 1.0);
 // double v_circular2 = sqrt(units::G * (333030) / 389.1724);
 //
-// Verificacion de energia mecanica (K + U) y momento:
+// Mechanical energy (K + U) and momentum check:
 //
 // double g_energy = 0;
 // for (size_t i = 0; i < bodies.size(); i++) {

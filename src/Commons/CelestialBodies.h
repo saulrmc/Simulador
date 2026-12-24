@@ -2,8 +2,8 @@
 // Created by Saúl on 21/12/2025.
 //
 #pragma once
-#ifndef SIMULADORGRAVITACIONAL_CELESTIALBODY_H
-#define SIMULADORGRAVITACIONAL_CELESTIALBODY_H
+#ifndef GRAVITYSIM_CELESTIALBODY_H
+#define GRAVITYSIM_CELESTIALBODY_H
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -529,4 +529,4 @@ inline void CelestialBodies::swap(size_t idx, size_t target_idx) {
 }
 
 
-#endif //SIMULADORGRAVITACIONAL_CELESTIALBODY_H
+#endif //GRAVITYSIM_CELESTIALBODY_H
