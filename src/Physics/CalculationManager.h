@@ -38,7 +38,7 @@ class CalculationManager {
     void prepare_initial_layout(CelestialBodies &bodies);
 
     // Tiempos del ultimo step, en microsegundos. Los usan los benchmarks.
-    double insTime, calcForcTime, kickTime, driftTime, collTime,
+    double insTime, calcForcTime, kickNDriftTime, collTime,
            uptMassTime, crtSpcTime, delTime, bboxTime;
 
     double get_theta() const { return root ? root->get_theta() : 0.0; }

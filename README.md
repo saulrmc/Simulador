@@ -79,9 +79,9 @@ Notes:
 
 - **`stdout`** (machine-readable, always): CSV-like lines
   - `META,runId,structure,nInitial,steps,warmup,seed,theta,CAPACITY,nFinal,deleted,distribution`
-  - `STEP,runId,structure,step,total_us,create_us,insert_us,mass_us,forces_us,kick_us,drift_us,collisions_us,delete_us,bbox_us,unaccounted_us,n`
-  - `MEAN,runId,structure,total_us,create_us,insert_us,mass_us,forces_us,kick_us,drift_us,collisions_us,delete_us,bbox_us,unaccounted_us` (mean over measured steps only)
-- **`stderr`** (summary, unless `--quiet`): structure name, initial/final body count (deleted), theta (and whether it changed), `CAPACITY`, measured/warm-up steps, and mean per phase in microseconds (`total/delete/bbox/create/insert/mass/forces/kick/drift/collisions/unaccounted`).
+  - `STEP,runId,structure,step,total_us,create_us,insert_us,mass_us,forces_us,kick_n_drift_us,collisions_us,delete_us,bbox_us,unaccounted_us,n`
+  - `MEAN,runId,structure,total_us,create_us,insert_us,mass_us,forces_us,kick_n_drift_us,collisions_us,delete_us,bbox_us,unaccounted_us` (mean over measured steps only)
+- **`stderr`** (summary, unless `--quiet`): structure name, initial/final body count (deleted), theta (and whether it changed), `CAPACITY`, measured/warm-up steps, and mean per phase in microseconds (`total/delete/bbox/create/insert/mass/forces/kick+drift/collisions/unaccounted`).
 
 Example:
 

@@ -12,7 +12,7 @@
 CalculationManager::CalculationManager() {
     root = new SpatialOctree();
     numStep=0;
-    insTime = calcForcTime = kickTime = driftTime = collTime = 0.0;
+    insTime = calcForcTime = kickNDriftTime = collTime = 0.0;
     uptMassTime = crtSpcTime = delTime = bboxTime = 0.0;
 }
 
@@ -144,14 +144,9 @@ void CalculationManager::leapfrog_integration_kdk(CelestialBodies &bodies) {
     using clock = std::chrono::steady_clock;
 
     auto start = clock::now();
-    leapfrog_integration_kick(bodies); // avanza velocidades de t a t + dt/2
+    leapfrog_integration_kick_drift(bodies); // avanza velocidades de t a t + dt/2 y avanza posiciones de t a t + dt
     auto end = clock::now();
-    kickTime = std::chrono::duration<double, std::micro>(end - start).count();
-
-    start = clock::now();
-    leapfrog_integration_drift(bodies); // avanza posiciones de t a t + dt
-    end = clock::now();
-    driftTime = std::chrono::duration<double, std::micro>(end - start).count();
+    kickNDriftTime = std::chrono::duration<double, std::micro>(end - start).count();
 
     update_tree(bodies);
 
@@ -176,7 +171,7 @@ void CalculationManager::leapfrog_integration_kdk(CelestialBodies &bodies) {
     start = clock::now();
     leapfrog_integration_kick(bodies); // cierra velocidades a t + dt
     end = clock::now();
-    kickTime += std::chrono::duration<double, std::micro>(end - start).count();
+    kickNDriftTime += std::chrono::duration<double, std::micro>(end - start).count();
 }
 
 void CalculationManager::set_fixed_space(double size, const Vec3 &center) {

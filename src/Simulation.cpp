@@ -45,17 +45,16 @@ constexpr double SPACE_MEDIUM = 1073741824.0;    // 2^30
 constexpr double SPACE_BIG    = 1099511627776.0; // 2^40
 
 struct StepSample {
-    double total  = 0.0;
-    double create = 0.0;
-    double insert = 0.0;
-    double mass   = 0.0;
-    double forces = 0.0;
-    double kick   = 0.0;
-    double drift  = 0.0;
-    double coll   = 0.0;
-    double del    = 0.0;
-    double bbox   = 0.0;
-    int    n      = 0;
+    double total      = 0.0;
+    double create     = 0.0;
+    double insert     = 0.0;
+    double mass       = 0.0;
+    double forces     = 0.0;
+    double kickNDrift = 0.0;
+    double coll       = 0.0;
+    double del        = 0.0;
+    double bbox       = 0.0;
+    int    n          = 0;
 };
 
 double to_microseconds(std::chrono::steady_clock::duration d) {
@@ -137,16 +136,15 @@ BenchOptions parse_args(int argc, char** argv) {
 }
 
 struct PhaseMean {
-    double total  = 0.0;
-    double create = 0.0;
-    double insert = 0.0;
-    double mass   = 0.0;
-    double forces = 0.0;
-    double kick   = 0.0;
-    double drift  = 0.0;
-    double coll   = 0.0;
-    double del    = 0.0;
-    double bbox   = 0.0;
+    double total      = 0.0;
+    double create     = 0.0;
+    double insert     = 0.0;
+    double mass       = 0.0;
+    double forces     = 0.0;
+    double kickNDrift = 0.0;
+    double coll       = 0.0;
+    double del        = 0.0;
+    double bbox       = 0.0;
     double unaccounted = 0.0;
 };
 
@@ -160,8 +158,7 @@ PhaseMean mean_of(const std::vector<StepSample>& samples) {
         mean.insert += s.insert;
         mean.mass   += s.mass;
         mean.forces += s.forces;
-        mean.kick   += s.kick;
-        mean.drift  += s.drift;
+        mean.kickNDrift += s.kickNDrift;
         mean.coll   += s.coll;
         mean.del    += s.del;
         mean.bbox   += s.bbox;
@@ -173,14 +170,13 @@ PhaseMean mean_of(const std::vector<StepSample>& samples) {
     mean.insert *= inv;
     mean.mass   *= inv;
     mean.forces *= inv;
-    mean.kick   *= inv;
-    mean.drift  *= inv;
+    mean.kickNDrift *= inv;
     mean.coll   *= inv;
     mean.del    *= inv;
     mean.bbox   *= inv;
 
     mean.unaccounted = mean.total - (mean.create + mean.insert + mean.mass
-                                   + mean.forces + mean.kick + mean.drift
+                                   + mean.forces + mean.kickNDrift
                                    + mean.coll + mean.del + mean.bbox);
     return mean;
 }
@@ -213,8 +209,7 @@ void print_summary(const std::string& structure, const BenchOptions& opt,
     row("  insert",     mean.insert);
     row("  mass",       mean.mass);
     row("  forces",     mean.forces);
-    row("  kick",       mean.kick);
-    row("  drift",      mean.drift);
+    row("  kick+drift", mean.kickNDrift);
     row("  collisions", mean.coll);
     row("  unaccounted", mean.unaccounted);
     std::cerr << std::string(30, '-') << '\n';
@@ -444,8 +439,7 @@ int Simulation::run_simulation(int argc, char** argv) {
         s.insert = calcManager.insTime;
         s.mass   = calcManager.uptMassTime;
         s.forces = calcManager.calcForcTime;
-        s.kick   = calcManager.kickTime;
-        s.drift  = calcManager.driftTime;
+        s.kickNDrift = calcManager.kickNDriftTime;
         s.coll   = calcManager.collTime;
         s.del    = calcManager.delTime;
         s.bbox   = calcManager.bboxTime;
@@ -473,20 +467,20 @@ int Simulation::run_simulation(int argc, char** argv) {
         const StepSample& s = samples[k];
         const double unaccounted = s.total
             - (s.create + s.insert + s.mass + s.forces
-               + s.kick + s.drift + s.coll + s.del + s.bbox);
+               + s.kickNDrift + s.coll + s.del + s.bbox);
 
         std::cout << "STEP," << opt.runId << ',' << structure << ','
                   << (static_cast<int>(k) + opt.warmup) << ','
                   << s.total << ',' << s.create << ',' << s.insert << ','
-                  << s.mass << ',' << s.forces << ',' << s.kick << ','
-                  << s.drift << ',' << s.coll << ',' << s.del << ','
+                  << s.mass << ',' << s.forces << ',' << s.kickNDrift << ','
+                  << s.coll << ',' << s.del << ','
                   << s.bbox << ',' << unaccounted << ',' << s.n << '\n';
     }
 
     std::cout << "MEAN," << opt.runId << ',' << structure << ','
               << mean.total << ',' << mean.create << ',' << mean.insert << ','
-              << mean.mass << ',' << mean.forces << ',' << mean.kick << ','
-              << mean.drift << ',' << mean.coll << ',' << mean.del << ','
+              << mean.mass << ',' << mean.forces << ',' << mean.kickNDrift << ','
+              << mean.coll << ',' << mean.del << ','
               << mean.bbox << ',' << mean.unaccounted << '\n';
 
     if (!opt.quiet)
