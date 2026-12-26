@@ -88,7 +88,7 @@ void Octree::recursively_calc_forces(const NodeOctree* node,
             //     bodyMass, px, py, pz,
             //     dfx, dfy, dfz);
             acc_exerted_from_to(
-                node->element_octree.mass, comX, comY, comZ,
+                -units::G * node->element_octree.mass, comX, comY, comZ,
                 px, py, pz,
                 dax, day, daz);
             ax += dax;
@@ -110,7 +110,7 @@ void Octree::recursively_calc_forces(const NodeOctree* node,
                 //     bodyMass, px, py, pz,
                 //     dfx, dfy, dfz);
                 acc_exerted_from_to(
-                    bodies.get_mass(static_cast<int>(otherIndex)),
+                    -units::G * bodies.get_mass(static_cast<int>(otherIndex)),
                     bodies.get_posX(static_cast<int>(otherIndex)), bodies.get_posY(static_cast<int>(otherIndex)), bodies.get_posZ(static_cast<int>(otherIndex)),
                     px, py, pz,
                     dax, day, daz);
@@ -242,7 +242,7 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
                 //     bodyMass, px, py, pz,
                 //     dfx, dfy, dfz);
                 acc_exerted_from_to(
-                    node->element_octree.mass, comX, comY, comZ,
+                    -units::G * node->element_octree.mass, comX, comY, comZ,
                     px, py, pz,
                     dax, day, daz);
                 ax += dax;
@@ -280,7 +280,7 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
                 //     _mm256_set1_pd(px), _mm256_set1_pd(py), _mm256_set1_pd(pz),
                 //     dfxs, dfys, dfzs);
                 acc_exerted_from_to(
-                    _mm256_loadu_pd(baseMass + i),
+                    _mm256_mul_pd(_mm256_set1_pd(-units::G), _mm256_loadu_pd(baseMass + i)),
                     _mm256_loadu_pd(basePosX + i),
                     _mm256_loadu_pd(basePosY + i),
                     _mm256_loadu_pd(basePosZ + i),
@@ -302,7 +302,7 @@ void Octree::iterative_calc_forces(CelestialBodies& bodies,
                 //     bodies.get_posX(static_cast<int>(i)), bodies.get_posY(static_cast<int>(i)), bodies.get_posZ(static_cast<int>(i)),
                 //     bodyMass, px, py, pz, dfx, dfy, dfz);
                 acc_exerted_from_to(
-                    bodies.get_mass(static_cast<int>(i)),
+                    -units::G * bodies.get_mass(static_cast<int>(i)),
                     bodies.get_posX(static_cast<int>(i)), bodies.get_posY(static_cast<int>(i)), bodies.get_posZ(static_cast<int>(i)),
                     px, py, pz, dax, day, daz);
                 ax += dax; ay += day; az += daz;
@@ -343,28 +343,25 @@ void Octree::calc_forces_impl(CelestialBodies& bodies) {
 
     // Versión agrupada: un único recorrido por bloque de 4 targets contiguos,
     // independiente de CAPACITY (bloques de 4 lanes dentro de cada hoja).
+    // Las hojas se procesan on-the-fly al descubrirlas (DFS con pila explícita)
+    // para evitar una segunda pasada y un buffer temporal de hojas.
     const bool useAVX = true;   // false = escalar, true = AVX2
+    if (!root) return;
     std::vector<const NodeOctree*> stack;
-    std::vector<const NodeOctree*> leaves;
-    if (root) {
-        stack.push_back(root);
-        while (!stack.empty()) {
-            const NodeOctree* node = stack.back();
-            stack.pop_back();
-            if (node->has_children()) {
-                for (int c = 7; c >= 0; --c)
-                    stack.push_back(&node->children[c]);
-            } else if (node->element_octree.numBodies > 0) {
-                leaves.push_back(node);
+    stack.push_back(root);
+    while (!stack.empty()) {
+        const NodeOctree* node = stack.back();
+        stack.pop_back();
+        if (node->has_children()) {
+            for (int c = 7; c >= 0; --c)
+                stack.push_back(&node->children[c]);
+        } else if (node->element_octree.numBodies > 0) {
+            const uint32_t a = node->element_octree.firstBody;
+            const uint32_t b = a + node->element_octree.numBodies;
+            for (uint32_t start = a; start < b; start += 4) {
+                const int count = static_cast<int>(std::min<uint32_t>(4, b - start));
+                calc_forces_impl_grouped(bodies, start, count, useAVX);
             }
-        }
-    }
-    for (const NodeOctree* leaf : leaves) {
-        const uint32_t a = leaf->element_octree.firstBody;
-        const uint32_t b = a + leaf->element_octree.numBodies;
-        for (uint32_t start = a; start < b; start += 4) {
-            const int count = static_cast<int>(std::min<uint32_t>(4, b - start));
-            calc_forces_impl_grouped(bodies, start, count, useAVX);
         }
     }
 }
@@ -428,14 +425,14 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
 
     auto add_monopole = [&](const ElementOctree& el) {
         if (el.mass == 0) return;
-        const double m = el.mass;
+        const double negGm = -units::G * el.mass; //se me acabaron ideas para el nombre xd
         const double cx = el.centerOfMass.get_x();
         const double cy = el.centerOfMass.get_y();
         const double cz = el.centerOfMass.get_z();
         if (useAVX) {
             __m256d daxs, days, dazs;
             acc_exerted_from_to(
-                _mm256_set1_pd(m), _mm256_set1_pd(cx),
+                _mm256_set1_pd(negGm), _mm256_set1_pd(cx),
                 _mm256_set1_pd(cy), _mm256_set1_pd(cz),
                 vtx, vty, vtz, daxs, days, dazs);
             axs = _mm256_add_pd(axs, daxs);
@@ -444,7 +441,7 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
         } else {
             for (int l = 0; l < gCount; ++l) {
                 double dax, day, daz;
-                acc_exerted_from_to(m, cx, cy, cz, tx[l], ty[l], tz[l], dax, day, daz);
+                acc_exerted_from_to(negGm, cx, cy, cz, tx[l], ty[l], tz[l], dax, day, daz);
                 ax[l] += dax; ay[l] += day; az[l] += daz;
             }
         }
@@ -457,7 +454,7 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
                 const __m256d mask = _mm256_castsi256_pd(_mm256_andnot_si256(cmp, allOnes));
                 __m256d daxs, days, dazs;
                 acc_exerted_from_to(
-                    _mm256_set1_pd(massData[k]),
+                    _mm256_set1_pd(-units::G * massData[k]),
                     _mm256_set1_pd(posXData[k]), _mm256_set1_pd(posYData[k]), _mm256_set1_pd(posZData[k]),
                     vtx, vty, vtz, daxs, days, dazs);
                 axs = _mm256_add_pd(axs, _mm256_and_pd(daxs, mask));
@@ -466,12 +463,12 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
             }
         } else {
             for (uint64_t k = a; k < b; ++k) {
-                const double m = massData[k];
+                const double negGm = -units::G * massData[k];
                 const double sx = posXData[k], sy = posYData[k], sz = posZData[k];
                 for (int l = 0; l < gCount; ++l) {
                     if (gStart + static_cast<uint64_t>(l) == k) continue;
                     double dax, day, daz;
-                    acc_exerted_from_to(m, sx, sy, sz, tx[l], ty[l], tz[l], dax, day, daz);
+                    acc_exerted_from_to(negGm, sx, sy, sz, tx[l], ty[l], tz[l], dax, day, daz);
                     ax[l] += dax; ay[l] += day; az[l] += daz;
                 }
             }

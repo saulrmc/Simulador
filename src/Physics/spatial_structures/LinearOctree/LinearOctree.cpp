@@ -263,10 +263,11 @@ void LinearOctree::calc_forces_impl_grouped(CelestialBodies &bodies,
 
     auto add_monopole = [&](double mass, double cx, double cy, double cz) {
         if (mass == 0) return;
+        const double negGm = -units::G * mass;
         if (useAVX) {
             __m256d daxs, days, dazs;
             acc_exerted_from_to(
-                _mm256_set1_pd(mass), _mm256_set1_pd(cx),
+                _mm256_set1_pd(negGm), _mm256_set1_pd(cx),
                 _mm256_set1_pd(cy), _mm256_set1_pd(cz),
                 vtx, vty, vtz, daxs, days, dazs);
             axs = _mm256_add_pd(axs, daxs);
@@ -275,7 +276,7 @@ void LinearOctree::calc_forces_impl_grouped(CelestialBodies &bodies,
         } else {
             for (int l = 0; l < gCount; ++l) {
                 double dax, day, daz;
-                acc_exerted_from_to(mass, cx, cy, cz, tx[l], ty[l], tz[l], dax, day, daz);
+                acc_exerted_from_to(negGm, cx, cy, cz, tx[l], ty[l], tz[l], dax, day, daz);
                 ax[l] += dax; ay[l] += day; az[l] += daz;
             }
         }
@@ -288,7 +289,7 @@ void LinearOctree::calc_forces_impl_grouped(CelestialBodies &bodies,
                 const __m256d mask = _mm256_castsi256_pd(_mm256_andnot_si256(cmp, allOnes));
                 __m256d daxs, days, dazs;
                 acc_exerted_from_to(
-                    _mm256_set1_pd(massData[k]),
+                    _mm256_set1_pd(-units::G * massData[k]),
                     _mm256_set1_pd(posXData[k]), _mm256_set1_pd(posYData[k]), _mm256_set1_pd(posZData[k]),
                     vtx, vty, vtz, daxs, days, dazs);
                 axs = _mm256_add_pd(axs, _mm256_and_pd(daxs, mask));
@@ -297,12 +298,12 @@ void LinearOctree::calc_forces_impl_grouped(CelestialBodies &bodies,
             }
         } else {
             for (uint64_t k = a; k < b; ++k) {
-                const double m = massData[k];
+                const double negGm = -units::G * massData[k];
                 const double sx = posXData[k], sy = posYData[k], sz = posZData[k];
                 for (int l = 0; l < gCount; ++l) {
                     if (gStart + static_cast<uint64_t>(l) == k) continue;
                     double dax, day, daz;
-                    acc_exerted_from_to(m, sx, sy, sz, tx[l], ty[l], tz[l], dax, day, daz);
+                    acc_exerted_from_to(negGm, sx, sy, sz, tx[l], ty[l], tz[l], dax, day, daz);
                     ax[l] += dax; ay[l] += day; az[l] += daz;
                 }
             }
@@ -441,7 +442,7 @@ void LinearOctree::calc_subgroup(CelestialBodies &bodies, int bodyIndex,
                 if (static_cast<int>(k) == bodyIndex) continue;
                 double dax = 0.0, day = 0.0, daz = 0.0;
                 acc_exerted_from_to(
-                    bodies.get_mass(static_cast<int>(k)),
+                    -units::G * bodies.get_mass(static_cast<int>(k)),
                     bodies.get_posX(static_cast<int>(k)), bodies.get_posY(static_cast<int>(k)), bodies.get_posZ(static_cast<int>(k)),
                     px, py, pz,
                     dax, day, daz);
@@ -463,7 +464,7 @@ void LinearOctree::calc_subgroup(CelestialBodies &bodies, int bodyIndex,
         if (!containsBody && d_2 != 0 && frame.cellSize * frame.cellSize < d_2 * theta * theta) {
             double dax = 0.0, day = 0.0, daz = 0.0;
             acc_exerted_from_to(
-                frame.mass, frame.comX, frame.comY, frame.comZ,
+                -units::G * frame.mass, frame.comX, frame.comY, frame.comZ,
                 px, py, pz,
                 dax, day, daz);
             ax += dax;
@@ -527,7 +528,7 @@ void LinearOctree::calc_forces_impl_iterative(CelestialBodies &bodies, int bodyI
         if (nodeSize * nodeSize < d_2 * theta * theta) {
             double dax = 0.0, day = 0.0, daz = 0.0;
             acc_exerted_from_to(
-                mc.mass, comX, comY, comZ,
+                -units::G * mc.mass, comX, comY, comZ,
                 px, py, pz,
                 dax, day, daz);
             ax += dax;
