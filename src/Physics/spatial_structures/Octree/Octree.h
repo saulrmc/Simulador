@@ -52,7 +52,7 @@ private:
         int bodyIndex, double px, double py, double pz,
     double &ax, double &ay, double &az) const;
     void calc_forces_impl_grouped(CelestialBodies& bodies,
-        uint64_t gStart, int gCount, bool useAVX) const;
+        uint64_t gStart, int gCount) const;
 
     template<typename Callback>
     void recursive_query_region(NodeOctree* node, Callback&& on_pair,

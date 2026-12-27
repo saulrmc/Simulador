@@ -345,7 +345,6 @@ void Octree::calc_forces_impl(CelestialBodies& bodies) {
     // independiente de CAPACITY (bloques de 4 lanes dentro de cada hoja).
     // Las hojas se procesan on-the-fly al descubrirlas (DFS con pila explícita)
     // para evitar una segunda pasada y un buffer temporal de hojas.
-    const bool useAVX = true;   // false = escalar, true = AVX2
     if (!root) return;
     std::vector<const NodeOctree*> stack;
     stack.push_back(root);
@@ -360,14 +359,14 @@ void Octree::calc_forces_impl(CelestialBodies& bodies) {
             const uint32_t b = a + node->element_octree.numBodies;
             for (uint32_t start = a; start < b; start += 4) {
                 const int count = static_cast<int>(std::min<uint32_t>(4, b - start));
-                calc_forces_impl_grouped(bodies, start, count, useAVX);
+                calc_forces_impl_grouped(bodies, start, count);
             }
         }
     }
 }
 
 void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
-    uint64_t gStart, int gCount, bool useAVX) const {
+    uint64_t gStart, int gCount) const {
     if (!root || root->element_octree.mass == 0 || gCount <= 0 || gCount > 4) return;
     const double* massData = bodies.get_masses_data();
     const double* posXData = bodies.get_posX_data();
@@ -390,18 +389,15 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
         minZ = std::min(minZ, tz[l]); maxZ = std::max(maxZ, tz[l]);
     }
 
-    __m256d vtx = _mm256_setzero_pd(), vty = _mm256_setzero_pd(), vtz = _mm256_setzero_pd();
     __m256d axs = _mm256_setzero_pd(), ays = _mm256_setzero_pd(), azs = _mm256_setzero_pd();
-    __m256i ids = _mm256_setzero_si256(), allOnes = _mm256_set1_epi64x(-1);
-    alignas(32) double ax[4] = {0, 0, 0, 0}, ay[4] = {0, 0, 0, 0}, az[4] = {0, 0, 0, 0};
-    if (useAVX) {
-        vtx = _mm256_load_pd(tx);
-        vty = _mm256_load_pd(ty);
-        vtz = _mm256_load_pd(tz);
-        ids = _mm256_setr_epi64x(
-            (long long)gStart, (long long)gStart + 1,
-            (long long)gStart + 2, (long long)gStart + 3);
-    }
+    __m256i allOnes = _mm256_set1_epi64x(-1);
+
+    __m256d vtx = _mm256_load_pd(tx);
+    __m256d vty = _mm256_load_pd(ty);
+    __m256d vtz = _mm256_load_pd(tz);
+    __m256i ids = _mm256_setr_epi64x(
+        static_cast<long long>(gStart), static_cast<long long>(gStart) + 1,
+        static_cast<long long>(gStart) + 2, static_cast<long long>(gStart) + 3);
 
     auto d_min_2 = [&](double cx, double cy, double cz) {
         const double qx = std::min(std::max(cx, minX), maxX);
@@ -414,8 +410,7 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
     auto accept_monopole = [&](const ElementOctree& el) {
         if (el.mass == 0) return true;
         const uint64_t srcStart = el.firstBody;
-        const uint64_t srcEnd = srcStart + el.numBodies;
-        if (srcStart < gEnd && gStart < srcEnd) return false;
+        if (const uint64_t srcEnd = srcStart + el.numBodies; srcStart < gEnd && gStart < srcEnd) return false;
         const double comX = el.centerOfMass.get_x();
         const double comY = el.centerOfMass.get_y();
         const double comZ = el.centerOfMass.get_z();
@@ -429,49 +424,29 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
         const double cx = el.centerOfMass.get_x();
         const double cy = el.centerOfMass.get_y();
         const double cz = el.centerOfMass.get_z();
-        if (useAVX) {
-            __m256d daxs, days, dazs;
-            acc_exerted_from_to(
-                _mm256_set1_pd(negGm), _mm256_set1_pd(cx),
-                _mm256_set1_pd(cy), _mm256_set1_pd(cz),
-                vtx, vty, vtz, daxs, days, dazs);
-            axs = _mm256_add_pd(axs, daxs);
-            ays = _mm256_add_pd(ays, days);
-            azs = _mm256_add_pd(azs, dazs);
-        } else {
-            for (int l = 0; l < gCount; ++l) {
-                double dax, day, daz;
-                acc_exerted_from_to(negGm, cx, cy, cz, tx[l], ty[l], tz[l], dax, day, daz);
-                ax[l] += dax; ay[l] += day; az[l] += daz;
-            }
-        }
+
+        __m256d daxs, days, dazs;
+        acc_exerted_from_to(
+            _mm256_set1_pd(negGm), _mm256_set1_pd(cx),
+            _mm256_set1_pd(cy), _mm256_set1_pd(cz),
+            vtx, vty, vtz, daxs, days, dazs);
+        axs = _mm256_add_pd(axs, daxs);
+        ays = _mm256_add_pd(ays, days);
+        azs = _mm256_add_pd(azs, dazs);
     };
 
     auto add_brute_force = [&](uint64_t a, uint64_t b) {
-        if (useAVX) {
-            for (uint64_t k = a; k < b; ++k) {
-                const __m256i cmp = _mm256_cmpeq_epi64(ids, _mm256_set1_epi64x((long long)k));
-                const __m256d mask = _mm256_castsi256_pd(_mm256_andnot_si256(cmp, allOnes));
-                __m256d daxs, days, dazs;
-                acc_exerted_from_to(
-                    _mm256_set1_pd(-units::G * massData[k]),
-                    _mm256_set1_pd(posXData[k]), _mm256_set1_pd(posYData[k]), _mm256_set1_pd(posZData[k]),
-                    vtx, vty, vtz, daxs, days, dazs);
-                axs = _mm256_add_pd(axs, _mm256_and_pd(daxs, mask));
-                ays = _mm256_add_pd(ays, _mm256_and_pd(days, mask));
-                azs = _mm256_add_pd(azs, _mm256_and_pd(dazs, mask));
-            }
-        } else {
-            for (uint64_t k = a; k < b; ++k) {
-                const double negGm = -units::G * massData[k];
-                const double sx = posXData[k], sy = posYData[k], sz = posZData[k];
-                for (int l = 0; l < gCount; ++l) {
-                    if (gStart + static_cast<uint64_t>(l) == k) continue;
-                    double dax, day, daz;
-                    acc_exerted_from_to(negGm, sx, sy, sz, tx[l], ty[l], tz[l], dax, day, daz);
-                    ax[l] += dax; ay[l] += day; az[l] += daz;
-                }
-            }
+        for (uint64_t k = a; k < b; ++k) {
+            const __m256i cmp = _mm256_cmpeq_epi64(ids, _mm256_set1_epi64x(static_cast<long long>(k)));
+            const __m256d mask = _mm256_castsi256_pd(_mm256_andnot_si256(cmp, allOnes));
+            __m256d daxs, days, dazs;
+            acc_exerted_from_to(
+                _mm256_set1_pd(-units::G * massData[k]),
+                _mm256_set1_pd(posXData[k]), _mm256_set1_pd(posYData[k]), _mm256_set1_pd(posZData[k]),
+                vtx, vty, vtz, daxs, days, dazs);
+            axs = _mm256_add_pd(axs, _mm256_and_pd(daxs, mask));
+            ays = _mm256_add_pd(ays, _mm256_and_pd(days, mask));
+            azs = _mm256_add_pd(azs, _mm256_and_pd(dazs, mask));
         }
     };
 
@@ -491,20 +466,14 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
             continue;
         }
         for (int c = 7; c >= 0; --c) {
-            const NodeOctree* child = &node->children[c];
-            if (child->element_octree.mass > 0) stack[top++] = child;
+            if (const NodeOctree* child = &node->children[c]; child->element_octree.mass > 0) stack[top++] = child;
         }
     }
 
-    if (useAVX) {
-        alignas(32) double resX[4], resY[4], resZ[4];
-        _mm256_store_pd(resX, axs);
-        _mm256_store_pd(resY, ays);
-        _mm256_store_pd(resZ, azs);
-        for (int l = 0; l < gCount; ++l)
-            bodies.set_acceleration(static_cast<int>(gStart) + l, resX[l], resY[l], resZ[l]);
-    } else {
-        for (int l = 0; l < gCount; ++l)
-            bodies.set_acceleration(static_cast<int>(gStart) + l, ax[l], ay[l], az[l]);
-    }
+    alignas(32) double resX[4], resY[4], resZ[4];
+    _mm256_store_pd(resX, axs);
+    _mm256_store_pd(resY, ays);
+    _mm256_store_pd(resZ, azs);
+    for (int l = 0; l < gCount; ++l)
+        bodies.set_acceleration(static_cast<int>(gStart) + l, resX[l], resY[l], resZ[l]);
 }
