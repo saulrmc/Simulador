@@ -59,7 +59,7 @@ private:
         double comX, double comY, double comZ,
         const std::vector<VirtualNode>& vnodes, uint32_t vnode);
     void calc_forces_impl_grouped(CelestialBodies& bodies,
-        uint64_t gStart, int gCount, bool useAVX);
+        uint64_t gStart, int gCount);
     void build_virtual_octrees(CelestialBodies& bodies);
     void build_virtual_tree(CelestialBodies& bodies, std::vector<VirtualNode>& vec,
         uint64_t a, uint64_t b, int startDepth);
