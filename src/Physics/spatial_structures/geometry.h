@@ -6,13 +6,24 @@
 #ifndef GRAVITYSIM_GEOMETRY_H
 #define GRAVITYSIM_GEOMETRY_H
 #include "Vec3.h"
+#include <algorithm>
 
 class CelestialBodies;
 
-void closest_point(double nodeCenterX, double nodeCenterY, double nodeCenterZ,
+inline void closest_point(double nodeCenterX, double nodeCenterY, double nodeCenterZ,
     double nodeSize, double bodyCenterX, double bodyCenterY, double bodyCenterZ,
-    double &outX, double &outY, double &outZ);
-Vec3 closest_point(const Vec3& nodeCenter, double nodeSize, const Vec3& bodyCenter);
+    double &outX, double &outY, double &outZ) {
+    const double half = nodeSize * 0.5;
+    outX = std::clamp(bodyCenterX, nodeCenterX - half, nodeCenterX + half);
+    outY = std::clamp(bodyCenterY, nodeCenterY - half, nodeCenterY + half);
+    outZ = std::clamp(bodyCenterZ, nodeCenterZ - half, nodeCenterZ + half);
+}
+inline Vec3 closest_point(const Vec3& nodeCenter, double nodeSize, const Vec3& bodyCenter) {
+    double x = 0.0, y = 0.0, z = 0.0;
+    closest_point(nodeCenter.get_x(), nodeCenter.get_y(), nodeCenter.get_z(),
+        nodeSize, bodyCenter.get_x(), bodyCenter.get_y(), bodyCenter.get_z(), x, y, z);
+    return Vec3(x, y, z);
+}
 bool overlap_node(double nodeCenterX, double nodeCenterY, double nodeCenterZ,
     double nodeSize, CelestialBodies& bodies, int bodyIndex);
 bool overlap_node(const Vec3& nodeCenter, double nodeSize, CelestialBodies& bodies, int bodyIndex);

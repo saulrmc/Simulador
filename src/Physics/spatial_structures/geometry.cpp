@@ -5,36 +5,6 @@
 #include "geometry.h"
 #include "CelestialBodies.h"
 
-void closest_point(double nodeCenterX, double nodeCenterY, double nodeCenterZ,
-    double nodeSize, double bodyCenterX, double bodyCenterY, double bodyCenterZ,
-    double &outX, double &outY, double &outZ) {
-    const double half = nodeSize / 2.0;
-    if (nodeCenterX - half < bodyCenterX and nodeCenterX + half > bodyCenterX)
-        outX = bodyCenterX;
-    else if (nodeCenterX < bodyCenterX)
-        outX = nodeCenterX + half;
-    else outX = nodeCenterX - half;
-
-    if (nodeCenterY - half < bodyCenterY and nodeCenterY + half > bodyCenterY)
-        outY = bodyCenterY;
-    else if (nodeCenterY < bodyCenterY)
-        outY = nodeCenterY + half;
-    else outY = nodeCenterY - half;
-
-    if (nodeCenterZ - half < bodyCenterZ and nodeCenterZ + half > bodyCenterZ)
-        outZ = bodyCenterZ;
-    else if (nodeCenterZ < bodyCenterZ)
-        outZ = nodeCenterZ + half;
-    else outZ = nodeCenterZ - half;
-}
-
-Vec3 closest_point(const Vec3& nodeCenter, double nodeSize, const Vec3& bodyCenter) {
-    double x = 0.0, y = 0.0, z = 0.0;
-    closest_point(nodeCenter.get_x(), nodeCenter.get_y(), nodeCenter.get_z(),
-        nodeSize, bodyCenter.get_x(), bodyCenter.get_y(), bodyCenter.get_z(), x, y, z);
-    return Vec3(x, y, z);
-}
-
 bool overlap_node(double nodeCenterX, double nodeCenterY, double nodeCenterZ,
     double nodeSize, CelestialBodies& bodies, int bodyIndex) {
     if (bodyIndex < 0 || bodyIndex >= (int)bodies.size()) return false;

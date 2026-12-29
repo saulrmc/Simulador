@@ -104,11 +104,10 @@ private:
             //cuerpo cercano puede extenderse más allá del radio del consultado)
             double cellCenterX = 0.0, cellCenterY = 0.0, cellCenterZ = 0.0;
             cell_center_of(nodeIndex, depth, cellCenterX, cellCenterY, cellCenterZ);
-            const double cellHalf = (spatialSize / static_cast<double>(uint64_t(1) << depth)) / 2.0;
+            const double nodeSize = spatialSize / static_cast<double>(uint64_t(1) << depth);
             const double radius = bodyRadius + maxRadius[nodeIndex];
-            const double cx = std::min(std::max(px, cellCenterX - cellHalf), cellCenterX + cellHalf);
-            const double cy = std::min(std::max(py, cellCenterY - cellHalf), cellCenterY + cellHalf);
-            const double cz = std::min(std::max(pz, cellCenterZ - cellHalf), cellCenterZ + cellHalf);
+            double cx = 0.0, cy = 0.0, cz = 0.0;
+            closest_point(cellCenterX, cellCenterY, cellCenterZ, nodeSize, px, py, pz, cx, cy, cz);
             const double d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz);
             if (d2 > radius * radius) continue;
 
@@ -122,7 +121,7 @@ private:
                     //distancia real) para no revisar ~143 candidatos por consulta
                     const double vr = bodyRadius + vnodes[0].maxR;
                     query_virtual(vnodes, std::forward<Callback>(on_pair), bodies, bodyIndex,
-                        px, py, pz, bodyRadius, cellCenterX, cellCenterY, cellCenterZ, cellHalf, vr);
+                        px, py, pz, bodyRadius, cellCenterX, cellCenterY, cellCenterZ, nodeSize * 0.5, vr);
                     continue;
                 }
                 const uint64_t a = leafStart[leafIdx], b = leafStart[leafIdx + 1];
