@@ -67,18 +67,28 @@ void next_velocity_for_delta_time(const double deltaTime, const double m,
     const double vx, const double vy, const double vz,
     double &outX, double &outY, double &outZ);
 
-void next_velocity_for_delta_time(const double deltaTime,
+inline void next_velocity_for_delta_time(const double deltaTime,
     const double ax, const double ay, const double az,
     const double vx, const double vy, const double vz,
-    double &outX, double &outY, double &outZ);
+    double &outX, double &outY, double &outZ) {
+     //v(t + dt/2) = v(t) + a(t) * dt
+    outX = vx + ax * deltaTime;
+    outY = vy + ay * deltaTime;
+    outZ = vz + az * deltaTime;
+}
 
 Vec3 next_velocity_for_delta_time(const double deltaTime, const double m,
     const Vec3& force, const Vec3& current_v);
 
-void next_position_for_delta_time(const double deltaTime,
+inline void next_position_for_delta_time(const double deltaTime,
     const double vx, const double vy, const double vz,
     const double x, const double y, const double z,
-    double &outX, double &outY, double &outZ);
+    double &outX, double &outY, double &outZ) {
+    //x(t + dt) = x(t) + v(t + dt/2) * dt
+    outX = x + vx * deltaTime;
+    outY = y + vy * deltaTime;
+    outZ = z + vz * deltaTime;
+}
 
 Vec3 next_position_for_delta_time(const double deltaTime, const Vec3& velocity, const Vec3& current_x);
 

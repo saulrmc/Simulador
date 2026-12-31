@@ -30,7 +30,8 @@ void leapfrog_integration_drift(CelestialBodies &bodies) {
 }
 
 void leapfrog_integration_kick_drift(CelestialBodies &bodies) {
-    for (int i = 0; i < bodies.size(); i++) {
+    int size = bodies.size();
+    for (int i = 0; i < size; ++i) {
         double vx = 0.0, vy = 0.0, vz = 0.0;
         double px = 0.0, py = 0.0, pz = 0.0;
         // next_velocity_for_delta_time(units::HALF_DELTA_TIME,

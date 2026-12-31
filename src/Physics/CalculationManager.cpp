@@ -204,16 +204,17 @@ void CalculationManager::root_space(CelestialBodies  &bodies) {
         root->set_center(fixedSpaceCenter);
         return;
     }
+    int size = bodies.size();
     //el index 0 y 1 para xMin y xMax
     //el index 2 y 3 para yMin & yMax
     //el index 4 y 5 para zMin y zMax
-    if (bodies.size() == 0) return;
+    if (!size) return;
     double frontierValues[6] {
         bodies.get_posX(0), bodies.get_posX(0),
         bodies.get_posY(0), bodies.get_posY(0),
         bodies.get_posZ(0), bodies.get_posZ(0)
     };
-    for (int i = 0; i < bodies.size(); i++) {
+    for (int i = 0; i < size; ++i) {
         if (bodies.get_posX(i) < frontierValues[0])
             frontierValues[0] = bodies.get_posX(i);
         else if (bodies.get_posX(i) > frontierValues[1])
