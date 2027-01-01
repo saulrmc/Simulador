@@ -3,6 +3,19 @@
 //
 #include "Octree.h"
 
+struct Octree::GroupCtx {
+    const double* massData;
+    const double* posXData;
+    const double* posYData;
+    const double* posZData;
+    uint64_t gStart;
+    uint64_t gEnd;
+    double theta2;
+    double minX, maxX, minY, maxY, minZ, maxZ;
+    __m256d vtx, vty, vtz;
+    __m256d axs, ays, azs;
+};
+
 void Octree::recursive_refresh_nodes(NodeOctree* node) {
     if (!node) return;
     if (node->has_children()) {
@@ -365,6 +378,58 @@ void Octree::calc_forces_impl(CelestialBodies& bodies) {
     }
 }
 
+double Octree::d_min_2(const GroupCtx& ctx, double cx, double cy, double cz) {
+    const double qx = std::min(std::max(cx, ctx.minX), ctx.maxX);
+    const double qy = std::min(std::max(cy, ctx.minY), ctx.maxY);
+    const double qz = std::min(std::max(cz, ctx.minZ), ctx.maxZ);
+    const double dx = cx - qx, dy = cy - qy, dz = cz - qz;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+bool Octree::accept_monopole(const GroupCtx& ctx, const ElementOctree& el) {
+    if (el.mass == 0) return true;
+    const uint64_t srcStart = el.firstBody;
+    if (const uint64_t srcEnd = srcStart + el.numBodies; srcStart < ctx.gEnd && ctx.gStart < srcEnd) return false;
+    const double comX = el.centerOfMass.get_x();
+    const double comY = el.centerOfMass.get_y();
+    const double comZ = el.centerOfMass.get_z();
+    const double dm2 = d_min_2(ctx, comX, comY, comZ);
+    return dm2 > 0.0 && el.size * el.size < dm2 * ctx.theta2;
+}
+
+void Octree::add_monopole(GroupCtx& ctx, const ElementOctree& el) {
+    if (el.mass == 0) return;
+    const double negGm = -units::G * el.mass; //se me acabaron ideas para el nombre xd
+    const double cx = el.centerOfMass.get_x();
+    const double cy = el.centerOfMass.get_y();
+    const double cz = el.centerOfMass.get_z();
+
+    __m256d daxs, days, dazs;
+    acc_exerted_from_to(
+        _mm256_set1_pd(negGm), _mm256_set1_pd(cx),
+        _mm256_set1_pd(cy), _mm256_set1_pd(cz),
+        ctx.vtx, ctx.vty, ctx.vtz, daxs, days, dazs);
+    ctx.axs = _mm256_add_pd(ctx.axs, daxs);
+    ctx.ays = _mm256_add_pd(ctx.ays, days);
+    ctx.azs = _mm256_add_pd(ctx.azs, dazs);
+}
+
+void Octree::add_brute_force(GroupCtx& ctx, uint64_t a, uint64_t b) {
+    // Sin máscara de auto-interacción: para k = ids[l], rx = ry = rz = 0 exacto y,
+    // como r2 = EPSILON > 0, acc_exerted_from_to devuelve 0.0 sin divisiones por cero.
+    // La auto-interacción a nivel de nodo ya la evita accept_monopole.
+    for (uint64_t k = a; k < b; ++k) {
+        __m256d daxs, days, dazs;
+        acc_exerted_from_to(
+            _mm256_set1_pd(-units::G * ctx.massData[k]),
+            _mm256_set1_pd(ctx.posXData[k]), _mm256_set1_pd(ctx.posYData[k]), _mm256_set1_pd(ctx.posZData[k]),
+            ctx.vtx, ctx.vty, ctx.vtz, daxs, days, dazs);
+        ctx.axs = _mm256_add_pd(ctx.axs, daxs);
+        ctx.ays = _mm256_add_pd(ctx.ays, days);
+        ctx.azs = _mm256_add_pd(ctx.azs, dazs);
+    }
+}
+
 void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
     uint64_t gStart, int gCount) const {
     if (!root || root->element_octree.mass == 0 || gCount <= 0 || gCount > 4) return;
@@ -374,95 +439,57 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
     const double* posZData = bodies.get_posZ_data();
     const uint64_t gEnd = gStart + static_cast<uint64_t>(gCount);
 
-    alignas(32) double tx[4] = {0, 0, 0, 0}, ty[4] = {0, 0, 0, 0}, tz[4] = {0, 0, 0, 0};
-    for (int l = 0; l < gCount; ++l) {
-        tx[l] = posXData[gStart + l];
-        ty[l] = posYData[gStart + l];
-        tz[l] = posZData[gStart + l];
+    __m256d vtx, vty, vtz;
+    if (gCount == 4) {
+        vtx = _mm256_loadu_pd(posXData + gStart);
+        vty = _mm256_loadu_pd(posYData + gStart);
+        vtz = _mm256_loadu_pd(posZData + gStart);
+    } else {
+        const __m256i mask = _mm256_cmpgt_epi64(
+            _mm256_set1_epi64x(static_cast<long long>(gCount)),
+            _mm256_setr_epi64x(0, 1, 2, 3));
+        // Las lanes inactivas toman el valor de la lane 0 para no contaminar el AABB
+        // del grupo (y al no escribirse luego en el epílogo, su valor es irrelevante).
+        const __m256d maskPd = _mm256_castsi256_pd(mask);
+        const __m256d rawX = _mm256_maskload_pd(posXData + gStart, mask);
+        const __m256d rawY = _mm256_maskload_pd(posYData + gStart, mask);
+        const __m256d rawZ = _mm256_maskload_pd(posZData + gStart, mask);
+        vtx = _mm256_blendv_pd(_mm256_permute4x64_pd(rawX, 0), rawX, maskPd);
+        vty = _mm256_blendv_pd(_mm256_permute4x64_pd(rawY, 0), rawY, maskPd);
+        vtz = _mm256_blendv_pd(_mm256_permute4x64_pd(rawZ, 0), rawZ, maskPd);
     }
-    double minX = tx[0], maxX = tx[0];
-    double minY = ty[0], maxY = ty[0];
-    double minZ = tz[0], maxZ = tz[0];
-    for (int l = 1; l < gCount; ++l) {
-        minX = std::min(minX, tx[l]); maxX = std::max(maxX, tx[l]);
-        minY = std::min(minY, ty[l]); maxY = std::max(maxY, ty[l]);
-        minZ = std::min(minZ, tz[l]); maxZ = std::max(maxZ, tz[l]);
-    }
 
-    __m256d axs = _mm256_setzero_pd(), ays = _mm256_setzero_pd(), azs = _mm256_setzero_pd();
-    __m256i allOnes = _mm256_set1_epi64x(-1);
+    GroupCtx ctx;
+    ctx.massData = massData;
+    ctx.posXData = posXData;
+    ctx.posYData = posYData;
+    ctx.posZData = posZData;
+    ctx.gStart = gStart;
+    ctx.gEnd = gEnd;
+    ctx.theta2 = theta2;
+    ctx.minX = hmin_double_avx(vtx); ctx.maxX = hmax_double_avx(vtx);
+    ctx.minY = hmin_double_avx(vty); ctx.maxY = hmax_double_avx(vty);
+    ctx.minZ = hmin_double_avx(vtz); ctx.maxZ = hmax_double_avx(vtz);
+    ctx.vtx = vtx;
+    ctx.vty = vty;
+    ctx.vtz = vtz;
+    ctx.axs = _mm256_setzero_pd();
+    ctx.ays = _mm256_setzero_pd();
+    ctx.azs = _mm256_setzero_pd();
 
-    __m256d vtx = _mm256_load_pd(tx);
-    __m256d vty = _mm256_load_pd(ty);
-    __m256d vtz = _mm256_load_pd(tz);
-    __m256i ids = _mm256_setr_epi64x(
-        static_cast<long long>(gStart), static_cast<long long>(gStart) + 1,
-        static_cast<long long>(gStart) + 2, static_cast<long long>(gStart) + 3);
-
-    auto d_min_2 = [&](double cx, double cy, double cz) {
-        const double qx = std::min(std::max(cx, minX), maxX);
-        const double qy = std::min(std::max(cy, minY), maxY);
-        const double qz = std::min(std::max(cz, minZ), maxZ);
-        const double dx = cx - qx, dy = cy - qy, dz = cz - qz;
-        return dx * dx + dy * dy + dz * dz;
-    };
-
-    auto accept_monopole = [&](const ElementOctree& el) {
-        if (el.mass == 0) return true;
-        const uint64_t srcStart = el.firstBody;
-        if (const uint64_t srcEnd = srcStart + el.numBodies; srcStart < gEnd && gStart < srcEnd) return false;
-        const double comX = el.centerOfMass.get_x();
-        const double comY = el.centerOfMass.get_y();
-        const double comZ = el.centerOfMass.get_z();
-        const double dm2 = d_min_2(comX, comY, comZ);
-        return dm2 > 0.0 && el.size * el.size < dm2 * theta2;
-    };
-
-    auto add_monopole = [&](const ElementOctree& el) {
-        if (el.mass == 0) return;
-        const double negGm = -units::G * el.mass; //se me acabaron ideas para el nombre xd
-        const double cx = el.centerOfMass.get_x();
-        const double cy = el.centerOfMass.get_y();
-        const double cz = el.centerOfMass.get_z();
-
-        __m256d daxs, days, dazs;
-        acc_exerted_from_to(
-            _mm256_set1_pd(negGm), _mm256_set1_pd(cx),
-            _mm256_set1_pd(cy), _mm256_set1_pd(cz),
-            vtx, vty, vtz, daxs, days, dazs);
-        axs = _mm256_add_pd(axs, daxs);
-        ays = _mm256_add_pd(ays, days);
-        azs = _mm256_add_pd(azs, dazs);
-    };
-
-    auto add_brute_force = [&](uint64_t a, uint64_t b) {
-        for (uint64_t k = a; k < b; ++k) {
-            const __m256i cmp = _mm256_cmpeq_epi64(ids, _mm256_set1_epi64x(static_cast<long long>(k)));
-            const __m256d mask = _mm256_castsi256_pd(_mm256_andnot_si256(cmp, allOnes));
-            __m256d daxs, days, dazs;
-            acc_exerted_from_to(
-                _mm256_set1_pd(-units::G * massData[k]),
-                _mm256_set1_pd(posXData[k]), _mm256_set1_pd(posYData[k]), _mm256_set1_pd(posZData[k]),
-                vtx, vty, vtz, daxs, days, dazs);
-            axs = _mm256_add_pd(axs, _mm256_and_pd(daxs, mask));
-            ays = _mm256_add_pd(ays, _mm256_and_pd(days, mask));
-            azs = _mm256_add_pd(azs, _mm256_and_pd(dazs, mask));
-        }
-    };
-
-    const NodeOctree* stack[512];
+    const NodeOctree* stack[256];
     int top = 0;
     stack[top++] = root;
     while (top > 0) {
         const NodeOctree* node = stack[--top];
         const ElementOctree& el = node->element_octree;
         if (el.mass == 0) continue;
-        if (accept_monopole(el)) {
-            add_monopole(el);
+        if (accept_monopole(ctx, el)) {
+            add_monopole(ctx, el);
             continue;
         }
         if (!node->has_children()) {
-            add_brute_force(el.firstBody, el.firstBody + el.numBodies);
+            add_brute_force(ctx, el.firstBody, el.firstBody + el.numBodies);
             continue;
         }
         for (int c = 7; c >= 0; --c) {
@@ -470,10 +497,19 @@ void Octree::calc_forces_impl_grouped(CelestialBodies& bodies,
         }
     }
 
-    alignas(32) double resX[4], resY[4], resZ[4];
-    _mm256_store_pd(resX, axs);
-    _mm256_store_pd(resY, ays);
-    _mm256_store_pd(resZ, azs);
-    for (int l = 0; l < gCount; ++l)
-        bodies.set_acceleration(static_cast<int>(gStart) + l, resX[l], resY[l], resZ[l]);
+    double* accXData = bodies.get_accX_data();
+    double* accYData = bodies.get_accY_data();
+    double* accZData = bodies.get_accZ_data();
+    if (gCount == 4) {
+        _mm256_storeu_pd(accXData + gStart, ctx.axs);
+        _mm256_storeu_pd(accYData + gStart, ctx.ays);
+        _mm256_storeu_pd(accZData + gStart, ctx.azs);
+    } else {
+        const __m256i mask = _mm256_cmpgt_epi64(
+            _mm256_set1_epi64x(static_cast<long long>(gCount)),
+            _mm256_setr_epi64x(0, 1, 2, 3));
+        _mm256_maskstore_pd(accXData + gStart, mask, ctx.axs);
+        _mm256_maskstore_pd(accYData + gStart, mask, ctx.ays);
+        _mm256_maskstore_pd(accZData + gStart, mask, ctx.azs);
+    }
 }

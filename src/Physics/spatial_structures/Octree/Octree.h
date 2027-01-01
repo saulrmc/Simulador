@@ -51,6 +51,11 @@ private:
     void iterative_calc_forces(CelestialBodies& bodies,
         int bodyIndex, double px, double py, double pz,
     double &ax, double &ay, double &az) const;
+    struct GroupCtx;
+    static double d_min_2(const GroupCtx& ctx, double cx, double cy, double cz);
+    static bool accept_monopole(const GroupCtx& ctx, const ElementOctree& el);
+    static void add_monopole(GroupCtx& ctx, const ElementOctree& el);
+    static void add_brute_force(GroupCtx& ctx, uint64_t a, uint64_t b);
     void calc_forces_impl_grouped(CelestialBodies& bodies,
         uint64_t gStart, int gCount) const;
 

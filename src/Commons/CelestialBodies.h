@@ -60,6 +60,10 @@ class CelestialBodies {
     const double* get_masses_data() const;
     const uint64_t* get_codes_data() const;
 
+    double* get_accX_data();
+    double* get_accY_data();
+    double* get_accZ_data();
+
     void push_back_name(const std::string &name);
     void push_back_velocity(const Vec3 &velocity);
     void push_back_velocity(const double x, const double y, const double z);
@@ -315,6 +319,18 @@ inline const double * CelestialBodies::get_masses_data() const {
 
 inline const uint64_t * CelestialBodies::get_codes_data() const {
     return codes.data();
+}
+
+inline double* CelestialBodies::get_accX_data() {
+    return accXs.data();
+}
+
+inline double* CelestialBodies::get_accY_data() {
+    return accYs.data();
+}
+
+inline double* CelestialBodies::get_accZ_data() {
+    return accZs.data();
 }
 
 inline void CelestialBodies::push_back_name(const std::string &name) {
